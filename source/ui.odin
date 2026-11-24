@@ -1219,7 +1219,15 @@ controls_draw :: proc() {
 							gm.sound_settings.music_browser_track_index = 0
 							wave_editor_track_select(playlist.playlist_tracks[0])
 
-							if is_current {
+							if imgui.GetIO().KeyAlt {
+								for &playback in gm.sound_settings.music_playbacks do music_playback_stop(&playback)
+								track := playlist_pick_random_track(playlist_handle)
+								ensure(
+									track != ENTITY_HANDLE_NIL,
+									"Couldn't pick track for playlist",
+								)
+								music_playback_start_playlist_track(playlist_handle, track, 0.3, 0)
+							} else if is_current {
 								music_playbacks_fade_all(2)
 							} else {
 								track := playlist_pick_random_track(playlist_handle)
