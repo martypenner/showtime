@@ -115,7 +115,8 @@ main :: proc() {
 		if entry.type != .Directory && entry.type != .Symlink do continue
 		if len(entry.name) > 0 && entry.name[0] == '.' do continue
 
-		ident := playlist_ident(entry.name, context.allocator)
+		name := norm.path_nfc(entry.name)
+		ident := playlist_ident(name, context.allocator)
 		ensure(len(ident) > 0)
 
 		base := ident
@@ -125,7 +126,7 @@ main :: proc() {
 			suffix += 1
 		}
 
-		append(&playlists, Playlist{ident = ident, name = strings.clone(entry.name)})
+		append(&playlists, Playlist{ident = ident, name = strings.clone(name)})
 
 		track_entries, tracks_err := os.read_all_directory_by_path(
 			entry.fullpath,
@@ -208,7 +209,7 @@ main :: proc() {
 		return strings.compare(a.name, b.name) < 0
 	})
 	slice.sort_by(tracks[:], proc(a, b: GeneratedTrack) -> bool {
-		return strings.compare(a.path, b.path) < 0
+		return strings.compare(norm.path_nfc(a.path), norm.path_nfc(b.path)) < 0
 	})
 
 	builder: strings.Builder
@@ -341,7 +342,7 @@ load_sound_effects :: proc() -> [dynamic]SoundEffect {
 		if entry.type != .Regular && entry.type != .Symlink do continue
 		if !track_file_supported(entry.name) do continue
 
-		ident := sound_effect_ident(entry.name, context.allocator)
+		ident := sound_effect_ident(norm.path_nfc(entry.name), context.allocator)
 		if len(ident) == 0 do continue
 
 		base := ident
@@ -361,7 +362,7 @@ load_sound_effects :: proc() -> [dynamic]SoundEffect {
 	}
 
 	slice.sort_by(sound_effects[:], proc(a, b: SoundEffect) -> bool {
-		return strings.compare(a.path, b.path) < 0
+		return strings.compare(norm.path_nfc(a.path), norm.path_nfc(b.path)) < 0
 	})
 	return sound_effects
 }

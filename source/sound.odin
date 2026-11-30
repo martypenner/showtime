@@ -207,7 +207,7 @@ playlists_load :: proc() -> Playlists {
 		append(
 			&playlists,
 			Playlist {
-				name = playlist_dir.name,
+				name = norm.path_nfc(playlist_dir.name),
 				tracks = make([dynamic]Track, context.temp_allocator),
 			},
 		)
