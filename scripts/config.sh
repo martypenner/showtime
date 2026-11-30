@@ -12,7 +12,9 @@ if [[ "$(uname -s)" == Darwin ]]; then
 	SDL3_MIXER_PREFIX="$(brew --prefix sdl3_mixer)"
 	SDL3_MIXER_LINKER_FLAGS="-L$SDL3_MIXER_PREFIX/lib -L$HOMEBREW_PREFIX/lib -Wl,-rpath,$SDL3_MIXER_PREFIX/lib -Wl,-rpath,$HOMEBREW_PREFIX/lib"
 else
-	SDL3_MIXER_LINKER_FLAGS="$(pkg-config --libs sdl3 sdl3-mixer)"
+	# Homebrew's pkg-config can shadow this on PATH, and it can't see system .pc files
+	# such as libsystemd.pc, which Homebrew's fluidsynth.pc requires.
+	SDL3_MIXER_LINKER_FLAGS="$(/usr/bin/pkg-config --libs sdl3 sdl3-mixer)"
 fi
 
 case "${1:-}" in
