@@ -513,6 +513,26 @@ game_final_showdown :: proc() {
 	cue_dispatch(&cue)
 }
 
+game_irish_drinking_song :: proc() {
+	playlist := playlist_find_by_name(.Irish_Drinking_Song)
+	ensure(playlist != ENTITY_HANDLE_NIL, "Couldn't find playlist for Irish_Drinking_Song")
+	track := playlist_pick_random_track(playlist)
+	ensure(track != ENTITY_HANDLE_NIL, "Couldn't pick track for Irish_Drinking_Song")
+
+	for &playback in gm.sound_settings.music_playbacks do music_playback_stop(&playback)
+	playback := music_playback_start_playlist_track(playlist, track, 0.6, 0)
+	playback.playlist_successor_started = true
+
+
+	cue := Entity_Cue {
+		caps              = {.Has_Lighting},
+		triggers          = {.Lighting},
+		look              = .Scene,
+		lighting_fx_reset = true,
+	}
+	cue_dispatch(&cue)
+}
+
 lighting_house :: proc() {
 	cue := Entity_Cue {
 		caps              = {.Has_Lighting},
@@ -1027,6 +1047,10 @@ controls_draw :: proc() {
 
 				if controls_button("Final Showdown", .Game, button_width) {
 					game_final_showdown()
+				}
+
+				if controls_button("Irish Drinking Song", .Game, button_width) {
+					game_irish_drinking_song()
 				}
 
 				controls_group_end()
