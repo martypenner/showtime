@@ -81,6 +81,7 @@ controls_group_begin :: proc(
 	width: f32,
 	height: f32 = 0,
 	initial_height: f32 = 0,
+	minimum_width: f32 = 0,
 ) {
 	layout := imgui.GetCurrentWindow()
 	focus_scope := imgui.GetCurrentFocusScope()
@@ -93,7 +94,7 @@ controls_group_begin :: proc(
 		.NoCollapse,
 		.NoSavedSettings,
 		.NoDocking,
-		.NoScrollbar,
+		.HorizontalScrollbar,
 		.NoScrollWithMouse,
 	}
 	if !imgui.IsMouseHoveringRect(clip_min, clip_max) do flags += {.NoMouseInputs}
@@ -112,8 +113,12 @@ controls_group_begin :: proc(
 		minimum_height,
 		maximum_height,
 	)
-	// Column widths stay aligned; content and the score reservation bound height resizing.
-	imgui.SetNextWindowSizeConstraints({width, minimum_height}, {width, maximum_height})
+	// Column widths stay aligned unless the caller owns a resizable column width;
+	// content and the score reservation bound height resizing.
+	imgui.SetNextWindowSizeConstraints(
+		{minimum_width > 0 ? minimum_width : width, minimum_height},
+		{minimum_width > 0 ? 1e6 : width, maximum_height},
+	)
 	imgui.SetNextWindowSize({width, window_height})
 	imgui.Begin(label, nil, flags)
 	imgui.PushItemWidth(imgui.GetFontSize() * 16)
@@ -146,7 +151,10 @@ controls_group_end :: proc() {
 	position := imgui.GetWindowPos()
 	size := imgui.GetWindowSize()
 	content_height :=
-		imgui.GetCursorPos().y - imgui.GetStyle().ItemSpacing.y + imgui.GetStyle().WindowPadding.y
+		imgui.GetCursorPos().y -
+		imgui.GetStyle().ItemSpacing.y +
+		imgui.GetStyle().WindowPadding.y +
+		imgui.GetCurrentWindow().ScrollbarSizes.y
 	has_content := imgui.GetCursorPos().y > imgui.GetCursorStartPos().y
 	focus_id :=
 		imgui.IsWindowFocused({.ChildWindows}) && imgui.GetIO().NavVisible ? imgui.GetFocusID() : 0
@@ -178,8 +186,12 @@ controls_group_end :: proc() {
 	imgui.Dummy(size)
 }
 
-controls_layout_begin :: proc(label: cstring, size: imgui.Vec2 = {0, 0}) {
-	imgui.BeginChild(label, size, window_flags = {.NoScrollWithMouse})
+controls_layout_begin :: proc(
+	label: cstring,
+	size: imgui.Vec2 = {0, 0},
+	child_flags: imgui.ChildFlags = {},
+) {
+	imgui.BeginChild(label, size, child_flags, {.NoScrollWithMouse, .HorizontalScrollbar})
 }
 
 controls_layout_end :: proc(scroll_with_mouse: bool = true) {
@@ -201,7 +213,12 @@ controls_layout_end :: proc(scroll_with_mouse: bool = true) {
 
 controls_list_begin :: proc(label: cstring, height: f32) -> bool {
 	ensure(height > 0)
-	return imgui.BeginChild(label, {0, height}, {.FrameStyle, .NavFlattened})
+	return imgui.BeginChild(
+		label,
+		{0, height},
+		{.FrameStyle, .NavFlattened},
+		{.HorizontalScrollbar},
+	)
 }
 
 music_browser_playlist_selected :: proc() -> Entity_Handle {
@@ -873,14 +890,31 @@ controls_draw :: proc() {
 			)
 			button_width := imgui.CalcTextSize(xs).x + imgui.GetStyle().FramePadding.x * 2
 
-			layout_width := max(
-				imgui.GetContentRegionAvail().x -
-				TIMER_PANEL_WIDTH -
-				imgui.GetStyle().ItemSpacing.x,
-				100,
+			spacing := imgui.GetStyle().ItemSpacing
+			available := imgui.GetContentRegionAvail()
+			gm.timer_ui.width = clamp(
+				gm.timer_ui.width,
+				TIMER_PANEL_MIN_WIDTH,
+				max(TIMER_PANEL_MIN_WIDTH, available.x - 100 - spacing.x),
 			)
+			layout_width := max(available.x - gm.timer_ui.width - spacing.x, 100)
 			controls_layout_begin("ControlsLayout", {layout_width, 0})
-			left_width := imgui.GetContentRegionAvail().x
+
+			list_row_height := imgui.GetTextLineHeightWithSpacing()
+			imgui.PushID("Score slide")
+			score_height := imgui.Storage_GetFloat(
+				imgui.GetStateStorage(),
+				imgui.GetID("Height"),
+				imgui.GetFrameHeightWithSpacing() * 4 +
+				list_row_height * f32(len(gm.entities.score)) +
+				imgui.GetStyle().WindowPadding.y * 2 +
+				imgui.GetFrameHeight(),
+			)
+			score_height = max(
+				score_height,
+				imgui.Storage_GetFloat(imgui.GetStateStorage(), imgui.GetID("LayoutHeight")),
+			)
+			imgui.PopID()
 
 			{
 				if imgui.Checkbox("Use house music", &gm.sound_settings.use_house_music) {
@@ -911,8 +945,13 @@ controls_draw :: proc() {
 				imgui.PopItemWidth()
 			}
 
-			origin := imgui.GetCursorScreenPos()
-			spacing := imgui.GetStyle().ItemSpacing
+			// The volume row and Score slide stay pinned; only the panels between them scroll.
+			scroll_height := max(
+				imgui.GetFrameHeight() * 2,
+				imgui.GetContentRegionAvail().y - score_height - spacing.y,
+			)
+			controls_layout_begin("ControlsScroll", {0, scroll_height}, {.NavFlattened})
+			left_width := imgui.GetContentRegionAvail().x
 
 			{
 				controls_group_begin("Show", imgui.GetCursorScreenPos(), left_width)
@@ -1157,27 +1196,12 @@ controls_draw :: proc() {
 			}
 
 			ensure(video_entity_get() != nil && gm.scores != nil)
-			list_row_height := imgui.GetTextLineHeightWithSpacing()
 			list_padding := imgui.GetStyle().FramePadding.y * 2
 			video_list_height :=
 				f32(max(1, len(video_entity_get().video.pages))) * list_row_height + list_padding
 			media_origin := imgui.GetCursorScreenPos()
 			media_width := (left_width - spacing.x) * 0.5
-			imgui.PushID("Score slide")
-			score_height := imgui.Storage_GetFloat(
-				imgui.GetStateStorage(),
-				imgui.GetID("Height"),
-				imgui.GetFrameHeightWithSpacing() * 4 +
-				list_row_height * f32(len(gm.entities.score)) +
-				imgui.GetStyle().WindowPadding.y * 2 +
-				imgui.GetFrameHeight(),
-			)
-			score_height = max(
-				score_height,
-				imgui.Storage_GetFloat(imgui.GetStateStorage(), imgui.GetID("LayoutHeight")),
-			)
-			imgui.PopID()
-			media_height := max(200, imgui.GetContentRegionAvail().y - score_height - spacing.y)
+			media_height := max(200, imgui.GetContentRegionAvail().y)
 			media_list_hovered := false
 
 			{
@@ -1252,7 +1276,6 @@ controls_draw :: proc() {
 
 				controls_group_end()
 			}
-			music_bottom := imgui.GetCursorScreenPos().y
 
 			{
 				controls_group_begin(
@@ -1278,15 +1301,25 @@ controls_draw :: proc() {
 
 				controls_group_end()
 			}
-			imgui.SetCursorScreenPos({origin.x, max(music_bottom, imgui.GetCursorScreenPos().y)})
+
+			controls_layout_end(!media_list_hovered)
+			scroll_hovered := imgui.IsMouseHoveringRect(
+				imgui.GetItemRectMin(),
+				imgui.GetItemRectMax(),
+			)
 
 			{
-				controls_group_begin("Score slide", imgui.GetCursorScreenPos(), left_width)
+				controls_group_begin(
+					"Score slide",
+					imgui.GetCursorScreenPos(),
+					imgui.GetContentRegionAvail().x,
+				)
 				score_controls_draw()
 				controls_group_end()
 			}
 
-			controls_layout_end(!media_list_hovered)
+			controls_layout_end(!scroll_hovered)
+
 			imgui.SameLine()
 			timers_draw()
 

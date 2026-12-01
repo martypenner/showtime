@@ -72,6 +72,7 @@ GameMemory :: struct {
 	timer_ui:              struct {
 		label_input:   [64]u8,
 		seconds_input: f32,
+		width:         f32,
 	},
 	scores_ui:             struct {
 		// Last selected board, remembered while the projection is hidden.
@@ -344,7 +345,7 @@ game_memory_make :: proc() -> ^GameMemory {
 	memory := new(GameMemory)
 	memory^ = GameMemory {
 		should_run = true,
-		timer_ui = {seconds_input = DEFAULT_TIMER_SECONDS},
+		timer_ui = {seconds_input = DEFAULT_TIMER_SECONDS, width = TIMER_PANEL_WIDTH},
 	}
 	entity_store_init(&memory.entities)
 	return memory

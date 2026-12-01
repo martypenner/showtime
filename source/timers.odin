@@ -7,7 +7,8 @@ import "core:strings"
 import utf8 "core:unicode/utf8"
 import sdl "vendor:sdl3"
 
-TIMER_PANEL_WIDTH :: 380
+TIMER_PANEL_WIDTH :: 190
+TIMER_PANEL_MIN_WIDTH :: 120
 TIMER_BLINK_SECONDS :: 4
 TIMER_STEP_SECONDS :: 1
 TIMER_MIN_SECONDS :: 0
@@ -142,16 +143,19 @@ timers_update :: proc(dt: f32) {
 }
 
 timers_draw :: proc() {
-	controls_layout_begin("TimersLayout", {TIMER_PANEL_WIDTH, 0})
+	controls_layout_begin("TimersLayout", {gm.timer_ui.width, 0})
 	defer controls_layout_end()
 	available_height := imgui.GetContentRegionAvail().y
+	group_width := imgui.GetContentRegionAvail().x
 	controls_group_begin(
 		"Timers",
 		imgui.GetCursorScreenPos(),
-		imgui.GetContentRegionAvail().x,
+		group_width,
 		max(200, available_height - 200 - imgui.GetStyle().ItemSpacing.y),
 		initial_height = math.floor(available_height * 0.6),
+		minimum_width = TIMER_PANEL_MIN_WIDTH,
 	)
+	gm.timer_ui.width += imgui.GetWindowWidth() - group_width
 
 	imgui.AlignTextToFramePadding()
 	imgui.Text("%d", timers_active_count())
@@ -183,7 +187,12 @@ timers_draw :: proc() {
 
 	imgui.Separator()
 
-	if imgui.BeginChild("TimerList", {0, 0}, child_flags = {.FrameStyle, .NavFlattened}) {
+	if imgui.BeginChild(
+		"TimerList",
+		{0, 0},
+		{.FrameStyle, .NavFlattened},
+		{.HorizontalScrollbar},
+	) {
 		for _, i in gm.entities.timer {
 			timers_timer_row_draw(i)
 		}
@@ -194,9 +203,11 @@ timers_draw :: proc() {
 	controls_group_begin(
 		"Marks",
 		imgui.GetCursorScreenPos(),
-		imgui.GetContentRegionAvail().x,
+		group_width,
 		max(200, imgui.GetContentRegionAvail().y),
+		minimum_width = TIMER_PANEL_MIN_WIDTH,
 	)
+	gm.timer_ui.width += imgui.GetWindowWidth() - group_width
 	defer controls_group_end()
 
 	imgui.AlignTextToFramePadding()
