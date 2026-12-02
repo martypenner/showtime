@@ -684,7 +684,7 @@ sound_play_ding :: proc() {
 		caps         = {.Has_Sound},
 		triggers     = {.Sound},
 		sound        = .Ding_126626,
-		sound_volume = 1.0,
+		sound_volume = 1.1,
 	}
 	cue_dispatch(&cue)
 }
@@ -734,7 +734,7 @@ sound_play_buzzer :: proc() {
 		caps         = {.Has_Sound},
 		triggers     = {.Sound},
 		sound        = ._244932_Kwahmah_02_Short_Buzzer,
-		sound_volume = 0.3,
+		sound_volume = 0.4,
 	}
 	cue_dispatch(&cue)
 }
@@ -744,7 +744,7 @@ sound_play_whistle :: proc() {
 		caps         = {.Has_Sound},
 		triggers     = {.Sound},
 		sound        = ._495367_Kirkpatricklive_Coach_Whistle_35_Long,
-		sound_volume = 0.4,
+		sound_volume = 0.5,
 	}
 	cue_dispatch(&cue)
 }
