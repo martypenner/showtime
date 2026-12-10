@@ -2,7 +2,7 @@
 
 This is an [Odin](https://github.com/odin-lang/Odin) app using SDL3 and SDL3_mixer on desktop, with [hot reloading](http://zylinski.se/posts/hot-reload-gameplay-code/) pre-setup.
 
-Supported platforms: Windows, macOS, Linux and [web](#web-build).
+Supported platforms: macOS, Linux and [web](#web-build).
 
 Supported editors and debuggers: [Sublime Text](#sublime-text), [VS Code](#vs-code) and [RAD Debugger](#rad-debugger).
 
@@ -58,30 +58,23 @@ These pins configure the orb; the separate macOS/Homebrew/MacPorts build paths a
 
 ## Hot reload quick start
 
-> [!NOTE]
-> These instructions use some Windows terminology. If you are on mac / linux, then replace these words:
->
-> - `bat` -> `sh`
-> - `exe` -> `bin`
-> - `dll` -> `dylib` (mac), `so` (linux)
-
-1. Run `build_hot_reload.bat` to create `game_hot_reload.exe` (located in `build/`) and `game.dll` (located in `build/hot_reload`). Note: It expects odin compiler to be part of your PATH environment variable. Run it from the project root so it can find the `assets/` and `build/hot_reload/` folders.
-2. Run `build/game_hot_reload.exe` from the project root, leave it running.
+1. Run `scripts/build_hot_reload.sh` to create `game_hot_reload.bin` (located in `build/`) and `game.so` / `game.dylib` (located in `build/hot_reload`). Note: It expects odin compiler to be part of your PATH environment variable. Run it from the project root so it can find the `assets/` and `build/hot_reload/` folders.
+2. Run `build/game_hot_reload.bin` from the project root, leave it running.
 3. Make changes to the gameplay code in `source/game.odin`. For example, change the line `rl.ClearBackground(rl.BLACK)` so that it instead uses `rl.BLUE`. Save the file.
-4. Run `build_hot_reload.bat`, it will recompile `game.dll`.
-5. The running `game_hot_reload.exe` will see that `game.dll` changed and reload it. But it will use the same `Game_Memory` (a struct defined in `source/game.odin`) as before. This will make the game use your new code without having to restart.
+4. Run `scripts/build_hot_reload.sh`, it will recompile the game library.
+5. The running `game_hot_reload.bin` will see that the game library changed and reload it. But it will use the same `Game_Memory` (a struct defined in `source/game.odin`) as before. This will make the game use your new code without having to restart.
 
-Note, in step 4: `build_hot_reload.bat` does not rebuild `game_hot_reload.exe`. It checks if `game_hot_reload.exe` is already running. If it is, then it skips compiling it.
+Note, in step 4: `build_hot_reload.sh` does not rebuild `game_hot_reload.bin`. It checks if `game_hot_reload.bin` is already running. If it is, then it skips compiling it.
 
 ## Release builds
 
-Run `build_release.bat` to create a release build in `build/release`. That exe does not have the hot reloading stuff, since you probably do not want that in the released version of your game. This means that the release version does not use `game.dll`, instead it imports the `source` folder as a normal Odin package.
+Run `build_release.sh` to create a release build in `build`. That executable does not have the hot reloading stuff, since you probably do not want that in the released version of your game. This means that the release version does not use the game library, instead it imports the `source` folder as a normal Odin package.
 
-`build_debug.bat` is like `build_release.bat` but makes a debuggable executable, in case you need to debug your non-hot-reload-exe.
+`build_debug.sh` is like `build_release.sh` but makes a debuggable executable, in case you need to debug your non-hot-reload-exe.
 
 ## Web build
 
-`build_web.bat` builds a release web executable (no hot reloading!).
+`build_web.sh` builds a release web executable (no hot reloading!).
 
 ### Web build requirements
 
@@ -90,12 +83,9 @@ Run `build_release.bat` to create a release build in `build/release`. That exe d
 
 ### Web build quick start
 
-1. Point `EMSCRIPTEN_SDK_DIR` in `build_web.bat/sh` to where you installed emscripten.
-2. Run `build_web.bat/sh`.
+1. Point `EMSCRIPTEN_SDK_DIR` in `build_web.sh` to where you installed emscripten.
+2. Run `build_web.sh`.
 3. Web game is in the `build/web` folder.
-
-> [!NOTE]
-> `build_web.bat` is for windows, `build_web.sh` is for Linux / macOS.
 
 > [!WARNING]
 > You can't run `build/web/index.html` directly due to "CORS policy" javascript errors. You can work around that by running a small python web server:
@@ -106,7 +96,7 @@ Run `build_release.bat` to create a release build in `build/release`. That exe d
 >
 > _For those who don't have python: Emscripten comes with it. See the `python` folder in your emscripten installation directory._
 
-Build a desktop executable using `build_desktop.bat/sh`. It will end up in the `build/desktop` folder.
+Build a desktop executable using `build_desktop.sh`. It will end up in the `build/desktop` folder.
 
 There's a wrapper for `read_entire_file` and `write_entire_file` from `core:os` that can read files from `assets` directory, even on web. See `source/utils.odin`
 
@@ -170,16 +160,11 @@ You can build, debug and hot reload from within VS Code. Open the template using
 
 Requirements for debugging to work:
 
-- Windows: [C++ build tools](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools)
 - Linux / Mac: [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb)
 
 <img alt="Image showing  how to start debugging session by selecting Build Hot Reload from the dropdown in the Run and Debug sidebar" src="https://github.com/user-attachments/assets/e62d710b-06f1-4833-bb2a-ab95527cf38c" width="50%" title="Start debugging session by chooing 'Run Hot Reload' and pressing the green arrow button">
 
 Launch with `Run Hot Reload` launch task, see image above. After you make code changes press `Ctrl + Shift + B` to rebuild and hot reload.
-
-## Windows Debugging hacks
-
-On Windows the degugging while hot reloading works by outputting a new PDB each time the game DLL is built. It cleans up the PDBs when you do a fresh start. See `build_hot_reload.bat` for details.
 
 ## Demo streams
 
@@ -193,7 +178,7 @@ Streams that start from this template:
 
 ## Atlas builder
 
-The template works nicely together with my [atlas builder](https://github.com/karl-zylinski/atlas-builder). The atlas builder can build an atlas texture from a folder of png or aseprite files. Using an atlas can drastically reduce the number of draw calls your game uses. There's an example in that repository on how to set it up. The atlas generation step can easily be integrated into the build `bat` / `sh` files such as `build_hot_reload.bat`
+The template works nicely together with my [atlas builder](https://github.com/karl-zylinski/atlas-builder). The atlas builder can build an atlas texture from a folder of png or aseprite files. Using an atlas can drastically reduce the number of draw calls your game uses. There's an example in that repository on how to set it up. The atlas generation step can easily be integrated into the build scripts such as `build_hot_reload.sh`
 
 ## Questions?
 

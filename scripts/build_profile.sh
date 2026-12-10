@@ -9,7 +9,7 @@ mkdir -p "$OUT_DIR"
 . scripts/config.sh
 odin build source/main_release -out:$OUT_DIR/showtime_profile -strict-style -vet -debug -o:speed \
 	-define:PROFILING=true -extra-linker-flags:"$SDL3_MIXER_LINKER_FLAGS"
-# Assets are huge, so link instead of copying (Windows .bat copies instead).
+# Assets are huge, so link instead of copying.
 rm -f "$OUT_DIR/assets" "$OUT_DIR/settings.sjson"
 ln -s ../../assets "$OUT_DIR/assets"
 ln -s ../../settings.sjson "$OUT_DIR/settings.sjson"

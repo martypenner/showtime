@@ -72,7 +72,7 @@ else
 	done
 
 fi
-# Assets are huge, so link instead of copying (Windows .bat copies instead).
+# Assets are huge, so link instead of copying.
 # Relative links so the build/macos folder works when copied to a Mac.
 rm -f "$OUT_DIR/assets" "$OUT_DIR/settings.sjson"
 ln -s ../../assets "$OUT_DIR/assets"
