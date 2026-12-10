@@ -13,9 +13,7 @@ import "core:mem"
 import "core:os"
 import "core:time"
 
-when ODIN_OS == .Windows {
-	DLL_EXT :: ".dll"
-} else when ODIN_OS == .Darwin {
+when ODIN_OS == .Darwin {
 	DLL_EXT :: ".dylib"
 } else {
 	DLL_EXT :: ".so"
