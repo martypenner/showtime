@@ -462,12 +462,6 @@ track_is_current :: proc(track_name: cstring) -> bool {
 	return entity_must_get(entity.music.track).track.title == string(track_name)
 }
 
-sound_settings_load_from_disk :: proc() -> SoundSettings {
-	settings := DefaultSoundSettings
-	settings_load(&settings)
-	return settings
-}
-
 music_track_time_relative :: proc(
 	elapsed_time, start_time, end_time: f32,
 ) -> (
@@ -1008,15 +1002,23 @@ playlist_pick_track_unplayed :: proc(playlist: Entity_Handle) -> Entity_Handle {
 	return track
 }
 
-sound_settings_init :: proc() -> ^SoundSettings {
+sound_settings_init :: proc(persisted: ^App_Settings) -> ^SoundSettings {
 	tracks_data_load()
 	settings := new(SoundSettings)
-	settings^ = sound_settings_load_from_disk()
+	settings^ = DefaultSoundSettings
+	settings.use_house_music = persisted.use_house_music
+	settings.fade_in_time = persisted.fade_in_time
+	settings.fade_out_time = persisted.fade_out_time
+	settings.start_next_time = persisted.start_next_time
+	settings.shuffle = persisted.shuffle
+	settings.loop = persisted.loop
+	settings.normalize_volume = persisted.normalize_volume
+	settings.target_loudness = persisted.target_loudness
 	ensure(mixer.Init())
 	settings.mixer = mixer.CreateMixerDevice(sdl.AUDIO_DEVICE_DEFAULT_PLAYBACK, nil)
 	ensure(settings.mixer != nil)
 	playlists := playlists_load()
-	track_settings_load(settings)
+	track_settings_load(settings, persisted)
 	if len(playlists) > 0 {
 		settings.music_browser_playlist_index = 0
 		settings.music_browser_track_index = 0
@@ -1025,11 +1027,9 @@ sound_settings_init :: proc() -> ^SoundSettings {
 	return settings
 }
 
-// Hydrates track entities from the persisted played paths and bounds. Loaded
-// data stays in temp memory; entities clone what they keep.
-track_settings_load :: proc(settings: ^SoundSettings) {
-	persisted: App_Settings
-	settings_load(&persisted, context.temp_allocator)
+// Hydrates track entities from the persisted played paths and bounds.
+// Consumes persisted.music_track_bounds.
+track_settings_load :: proc(settings: ^SoundSettings, persisted: ^App_Settings) {
 	for handle in gm.entities.track {
 		entity := entity_must_get(handle)
 		path := norm.path_nfc(entity.track.path)

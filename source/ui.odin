@@ -945,24 +945,7 @@ controls_draw :: proc() {
 				}
 				imgui.SameLine(spacing = 16)
 
-				imgui.PushItemWidth(460)
-				music_vol := sound_music_current_volume() * 100
-				if imgui.SliderFloat(
-					"Volume",
-					&music_vol,
-					0,
-					100,
-					"%.1f%%",
-					imgui.SliderFlags_AlwaysClamp,
-				) {
-					gm.sound_settings.music_volume = music_vol / 100
-					primary, primary_ok := music_primary_playback()
-					if primary_ok && primary.mixer_track != nil {
-						music_playback_volume_set(primary, {{0, gm.sound_settings.music_volume}})
-					}
-					settings_save()
-				}
-				imgui.PopItemWidth()
+				music_volume_slider_draw("Volume", 460)
 			}
 
 			// The volume row and Score slide stay pinned; only the panels between them scroll.
@@ -1429,29 +1412,17 @@ controls_draw :: proc() {
 			imgui.Text(strings.clone_to_cstring(music_current_label(), context.temp_allocator))
 
 			imgui.SameLine()
-			imgui.Text(
-				"| Lighting: %s",
-				lighting_look_labels[lighting_state(lighting_entity_ensure()).look],
-			)
-
-			lighting_fx_count := 0
-			for &fx, kind in lighting_state(lighting_entity_ensure()).fx {
-				if fx.weight_current <= 0 do continue
-
-				imgui.SameLine(0, 0)
-				if lighting_fx_count == 0 {
-					imgui.TextUnformatted(" | FX: ")
-				} else {
-					imgui.TextUnformatted(", ")
-				}
-
-				imgui.SameLine(0, 0)
-				imgui.Text("%s %.0f%%", lighting_fx_labels[kind], f64(fx.weight_current * 100))
-				lighting_fx_count += 1
-			}
+			imgui.TextUnformatted("|")
+			imgui.SameLine()
+			lighting_status_draw()
 
 			progress_bar_width: f32 = 150
-			imgui.SameLine(imgui.GetContentRegionAvail().x - progress_bar_width)
+			toggle_label: cstring = "Show mode"
+			toggle_width :=
+				imgui.CalcTextSize(toggle_label).x +
+				imgui.GetStyle().FramePadding.x * 2 +
+				imgui.GetStyle().ItemSpacing.x
+			imgui.SameLine(imgui.GetContentRegionAvail().x - progress_bar_width - toggle_width)
 
 			music_progress := music_current_progress()
 			music_played, music_length := music_current_time()
@@ -1461,6 +1432,8 @@ controls_draw :: proc() {
 				{progress_bar_width, 0},
 				strings.clone_to_cstring(music_time_text, context.temp_allocator),
 			)
+			imgui.SameLine()
+			controls_mode_button(toggle_label, .Show)
 		}
 		imgui.End()
 
@@ -1516,6 +1489,423 @@ projection_draw :: proc() {
 	case .Video, .Blank:
 	// The video texture is the background; blank leaves it black.
 	}
+
+	imgui.End()
+}
+
+Controls_Mode :: enum u8 {
+	Full,
+	Show,
+}
+
+// Ignores step changes this soon after the last one so a double click or
+// repeated key press cannot skip a step.
+SHOW_STEP_LOCKOUT_MS :: 1500
+
+Show_Group :: enum u8 {
+	Pre_Show,
+	Opening,
+	Innuendo,
+	Oscar_Moment,
+	Sounds_Like_A_Song,
+	Challenge,
+	Final_Showdown,
+	Irish_Drinking_Song,
+	Closing,
+}
+
+show_group_labels := [Show_Group]cstring {
+	.Pre_Show            = "Pre-show",
+	.Opening             = "Opening",
+	.Innuendo            = "Innuendo",
+	.Oscar_Moment        = "Oscar Moment",
+	.Sounds_Like_A_Song  = "Sounds Like a Song",
+	.Challenge           = "Challenge",
+	.Final_Showdown      = "Final Showdown",
+	.Irish_Drinking_Song = "Irish Drinking Song",
+	.Closing             = "Closing",
+}
+
+// In show order; Next and Previous walk this enum across groups.
+Show_Step :: enum u8 {
+	Pre_Show_Music,
+	Opening_Show_Start,
+	Opening_Scene,
+	Innuendo_Start,
+	Innuendo_End,
+	Oscar_Moment_Start,
+	Oscar_Moment_Drop_Needle,
+	Oscar_Moment_Scene_Fade,
+	Sounds_Like_A_Song_Start,
+	Sounds_Like_A_Song_Stop,
+	Challenge_Start,
+	Challenge_Scene,
+	Final_Showdown_Start,
+	Final_Showdown_Rimshot,
+	Final_Showdown_Scene_Fade,
+	Irish_Drinking_Song_Start,
+	Irish_Drinking_Song_Fade_Out,
+	Closing_To_House,
+	Closing_Post_Show,
+}
+
+show_steps := [Show_Step]struct {
+	group: Show_Group,
+	label: cstring,
+} {
+	.Pre_Show_Music               = {.Pre_Show, "House music"},
+	.Opening_Show_Start           = {.Opening, "Show start"},
+	.Opening_Scene                = {.Opening, "Scene"},
+	.Innuendo_Start               = {.Innuendo, "Start"},
+	.Innuendo_End                 = {.Innuendo, "End"},
+	.Oscar_Moment_Start           = {.Oscar_Moment, "Start"},
+	.Oscar_Moment_Drop_Needle     = {.Oscar_Moment, "Drop needle"},
+	.Oscar_Moment_Scene_Fade      = {.Oscar_Moment, "Scene fade"},
+	.Sounds_Like_A_Song_Start     = {.Sounds_Like_A_Song, "Start"},
+	.Sounds_Like_A_Song_Stop      = {.Sounds_Like_A_Song, "Stop"},
+	.Challenge_Start              = {.Challenge, "Start"},
+	.Challenge_Scene              = {.Challenge, "Scene"},
+	.Final_Showdown_Start         = {.Final_Showdown, "Start"},
+	.Final_Showdown_Rimshot       = {.Final_Showdown, "Rimshot"},
+	.Final_Showdown_Scene_Fade    = {.Final_Showdown, "Scene fade"},
+	.Irish_Drinking_Song_Start    = {.Irish_Drinking_Song, "Start"},
+	.Irish_Drinking_Song_Fade_Out = {.Irish_Drinking_Song, "Fade out"},
+	.Closing_To_House             = {.Closing, "To house"},
+	.Closing_Post_Show            = {.Closing, "Post-show"},
+}
+
+// Show mode handles Space and the arrow keys itself; ImGui keyboard nav would
+// also press the focused button.
+music_volume_slider_draw :: proc(label: cstring, width: f32) {
+	imgui.PushItemWidth(width)
+	music_vol := sound_music_current_volume() * 100
+	if imgui.SliderFloat(label, &music_vol, 0, 100, "%.1f%%", imgui.SliderFlags_AlwaysClamp) {
+		gm.sound_settings.music_volume = music_vol / 100
+		primary, primary_ok := music_primary_playback()
+		if primary_ok && primary.mixer_track != nil {
+			music_playback_volume_set(primary, {{0, gm.sound_settings.music_volume}})
+		}
+		settings_save()
+	}
+	imgui.PopItemWidth()
+}
+
+lighting_status_draw :: proc() {
+	state := lighting_state(lighting_entity_ensure())
+	imgui.Text("Lighting: %s", lighting_look_labels[state.look])
+	lighting_fx_count := 0
+	for &fx, kind in state.fx {
+		if fx.weight_current <= 0 do continue
+
+		imgui.SameLine(0, 0)
+		if lighting_fx_count == 0 {
+			imgui.TextUnformatted(" | FX: ")
+		} else {
+			imgui.TextUnformatted(", ")
+		}
+
+		imgui.SameLine(0, 0)
+		imgui.Text("%s %.0f%%", lighting_fx_labels[kind], f64(fx.weight_current * 100))
+		lighting_fx_count += 1
+	}
+}
+
+controls_mode_set :: proc(mode: Controls_Mode) {
+	gm.controls_mode = mode
+	io := gm.displays[.Controls].io
+	switch mode {
+	case .Full:
+		io.ConfigFlags += {.NavEnableKeyboard}
+	case .Show:
+		io.ConfigFlags -= {.NavEnableKeyboard}
+		wave_editor_preview_stop()
+	}
+}
+
+controls_mode_button :: proc(label: cstring, mode: Controls_Mode) {
+	imgui.PushStyleColorImVec4(.Button, {0, 0, 0, 0})
+	imgui.PushStyleColorImVec4(.Text, {0.4, 0.4, 0.4, 1})
+	if imgui.SmallButton(label) {
+		controls_mode_set(mode)
+		settings_save()
+	}
+	imgui.PopStyleColor(2)
+}
+
+show_step_locked :: proc() -> bool {
+	state := &gm.show_mode
+	return state.fired && gm.frame.last_time - state.fired_at_ms < SHOW_STEP_LOCKOUT_MS
+}
+
+show_step_fire :: proc(step: Show_Step) {
+	if show_step_locked() do return
+	state := &gm.show_mode
+	state.step = step
+	state.fired = true
+	state.fired_at_ms = gm.frame.last_time
+	state.scroll_pending = true
+	switch step {
+	case .Pre_Show_Music:
+		show_pre_show()
+	case .Opening_Show_Start:
+		show_start()
+	case .Opening_Scene:
+		show_scene_ramp()
+	case .Innuendo_Start, .Innuendo_End:
+		game_innuendo()
+	case .Oscar_Moment_Start:
+		game_oscar_moment()
+	case .Oscar_Moment_Drop_Needle:
+		show_drop_needle()
+	case .Oscar_Moment_Scene_Fade, .Final_Showdown_Scene_Fade:
+		show_scene_fade()
+	case .Sounds_Like_A_Song_Start, .Sounds_Like_A_Song_Stop:
+		game_sounds_like_a_song()
+	case .Challenge_Start:
+		game_challenge()
+	case .Challenge_Scene:
+		lighting_scene()
+	case .Final_Showdown_Start:
+		game_final_showdown()
+	case .Final_Showdown_Rimshot:
+		sound_play_rimshot()
+	case .Irish_Drinking_Song_Start:
+		game_irish_drinking_song()
+	case .Irish_Drinking_Song_Fade_Out:
+		music_fade_out()
+	case .Closing_To_House:
+		show_to_house()
+	case .Closing_Post_Show:
+		show_post_show()
+	}
+}
+
+show_step_next :: proc() {
+	state := &gm.show_mode
+	if !state.fired {
+		show_step_fire(min(Show_Step))
+	} else if state.step != max(Show_Step) {
+		show_step_fire(Show_Step(int(state.step) + 1))
+	}
+}
+
+show_step_previous :: proc() {
+	state := &gm.show_mode
+	if state.fired && state.step != min(Show_Step) {
+		show_step_fire(Show_Step(int(state.step) - 1))
+	}
+}
+
+show_draw :: proc() {
+	profiler_scope(#procedure)
+	state := &gm.show_mode
+	style := imgui.GetStyle()
+	vp := imgui.GetMainViewport()
+	imgui.SetNextWindowPos(vp.WorkPos)
+	imgui.SetNextWindowSize(vp.WorkSize)
+	imgui.Begin(
+		"Show",
+		nil,
+		{
+			.NoTitleBar,
+			.NoResize,
+			.NoMove,
+			.NoCollapse,
+			.NoSavedSettings,
+			.NoBringToFrontOnFocus,
+			.NoScrollbar,
+		},
+	)
+
+	has_next := !state.fired || state.step != max(Show_Step)
+	next := state.fired && has_next ? Show_Step(int(state.step) + 1) : min(Show_Step)
+	has_previous := state.fired && state.step != min(Show_Step)
+	locked := show_step_locked()
+	text_dim := imgui.Vec4{0.55, 0.55, 0.55, 1}
+	blue := button_styles[.Game]
+
+	imgui.PushFontFloat(nil, 30)
+	if state.fired {
+		step := show_steps[state.step]
+		imgui.Text("NOW   %s:  %s", show_group_labels[step.group], step.label)
+	} else {
+		imgui.TextColored(text_dim, "NOW   Not started")
+	}
+	imgui.PopFont()
+	toggle_label: cstring = "Full controls"
+	imgui.SameLine(
+		imgui.GetWindowWidth() -
+		imgui.CalcTextSize(toggle_label).x -
+		style.FramePadding.x * 2 -
+		style.WindowPadding.x,
+	)
+	controls_mode_button(toggle_label, .Full)
+	imgui.PushFontFloat(nil, 20)
+	if has_next {
+		step := show_steps[next]
+		imgui.TextColored(text_dim, "UP NEXT   %s:  %s", show_group_labels[step.group], step.label)
+	} else {
+		imgui.TextColored(text_dim, "UP NEXT   End of show")
+	}
+	imgui.Dummy({0, 6})
+	imgui.Separator()
+	imgui.Dummy({0, 6})
+	lighting_status_draw()
+	imgui.SameLine(0, imgui.GetFontSize() * 1.5)
+	if imgui.SmallButton("Reset") do lighting_house()
+	imgui.SameLine(0, imgui.GetFontSize() * 1.5)
+	music_volume_slider_draw("Music volume (+/-)", 400)
+	imgui.PopFont()
+	imgui.Dummy({0, 6})
+
+	imgui.PushFontFloat(nil, 32)
+	footer_height := imgui.GetFrameHeight() * 2
+	imgui.PopFont()
+
+	imgui.PushFontFloat(nil, 22)
+	list_height := imgui.GetContentRegionAvail().y - footer_height - style.ItemSpacing.y
+	imgui.BeginChild("Steps", {0, list_height}, {.Borders})
+	pill_height := imgui.GetFrameHeight()
+	label_width := imgui.GetFontSize() * 13
+	connector_width := imgui.GetFontSize() * 1.5
+	imgui.PushStyleVar(.FrameRounding, pill_height * 0.5)
+	for group in Show_Group {
+		current_group := state.fired && show_steps[state.step].group == group
+		if current_group && state.scroll_pending {
+			imgui.SetScrollHereY(0.3)
+			state.scroll_pending = false
+		}
+		imgui.PushIDInt(i32(group))
+		imgui.PushStyleColorImVec4(
+			.ChildBg,
+			current_group ? imgui.Vec4{0.14, 0.18, 0.28, 1} : imgui.Vec4{0, 0, 0, 0},
+		)
+		imgui.BeginChild("Group", {0, 0}, {.AutoResizeY, .AlwaysUseWindowPadding}, {.NoScrollbar})
+		if current_group {
+			position := imgui.GetWindowPos()
+			imgui.DrawList_AddRectFilled(
+				imgui.GetWindowDrawList(),
+				position,
+				{position.x + 5, position.y + imgui.GetWindowHeight()},
+				imgui.GetColorU32ImVec4(blue.active),
+			)
+		}
+		imgui.AlignTextToFramePadding()
+		if current_group {
+			imgui.TextUnformatted(show_group_labels[group])
+		} else {
+			imgui.TextColored(text_dim, show_group_labels[group])
+		}
+
+		first := true
+		for step in Show_Step {
+			if show_steps[step].group != group do continue
+			label := show_steps[step].label
+			width := imgui.CalcTextSize(label).x + style.FramePadding.x * 4
+			if first {
+				imgui.SameLine(label_width)
+			} else {
+				imgui.SameLine(0, 0)
+				if imgui.GetContentRegionAvail().x < connector_width + width {
+					imgui.NewLine()
+					imgui.SetCursorPosX(label_width)
+				} else {
+					start := imgui.GetCursorScreenPos()
+					middle := start.y + pill_height * 0.5
+					imgui.DrawList_AddLine(
+						imgui.GetWindowDrawList(),
+						{start.x, middle},
+						{start.x + connector_width, middle},
+						imgui.GetColorU32ImVec4({0.35, 0.35, 0.35, 1}),
+						2,
+					)
+					imgui.Dummy({connector_width, pill_height})
+					imgui.SameLine(0, 0)
+				}
+			}
+			first = false
+
+			done := state.fired && step < state.step
+			current := state.fired && step == state.step
+			upcoming := has_next && step == next
+			base := imgui.Vec4{0.2, 0.2, 0.2, 1}
+			text := imgui.Vec4{0.9, 0.9, 0.9, 1}
+			if done {
+				base = {0.13, 0.13, 0.13, 1}
+				text = text_dim
+			} else if current {
+				base = {0.22, 0.48, 0.95, 1}
+				text = {1, 1, 1, 1}
+			}
+			imgui.PushStyleColorImVec4(.Button, base)
+			imgui.PushStyleColorImVec4(.ButtonHovered, current ? base : blue.hovered)
+			imgui.PushStyleColorImVec4(.ButtonActive, blue.active)
+			imgui.PushStyleColorImVec4(.Text, text)
+			// A filled pill behind the button outlines it; a stroked
+			// FrameBorderSize border on a fully rounded frame renders jagged.
+			if upcoming {
+				start := imgui.GetCursorScreenPos()
+				imgui.DrawList_AddRectFilled(
+					imgui.GetWindowDrawList(),
+					{start.x - 2, start.y - 2},
+					{start.x + width + 2, start.y + pill_height + 2},
+					imgui.GetColorU32ImVec4({0.5, 0.7, 1, 1}),
+					pill_height * 0.5 + 2,
+				)
+			}
+			imgui.PushIDInt(i32(step))
+			if imgui.Button(label, {width, pill_height}) do show_step_fire(step)
+			imgui.PopID()
+			imgui.PopStyleColor(4)
+		}
+
+		imgui.EndChild()
+		imgui.PopStyleColor()
+		imgui.PopID()
+	}
+	imgui.PopStyleVar()
+	imgui.EndChild()
+	imgui.PopFont()
+
+	imgui.PushFontFloat(nil, 32)
+	imgui.PushStyleVar(.FrameRounding, 8)
+	imgui.BeginDisabled(!has_previous || locked)
+	imgui.PushStyleColorImVec4(.Text, text_dim)
+	if imgui.Button("< Prev", {imgui.GetFontSize() * 5, footer_height}) do show_step_previous()
+	imgui.PopStyleColor()
+	imgui.EndDisabled()
+	imgui.SameLine()
+
+	next_label: cstring = "End of show"
+	if has_next {
+		step := show_steps[next]
+		next_label = fmt.ctprintf(
+			"NEXT:  %s  -  %s   >",
+			show_group_labels[step.group],
+			step.label,
+		)
+	}
+	imgui.BeginDisabled(!has_next || locked)
+	imgui.PushStyleColorImVec4(.Button, {0.18, 0.4, 0.85, 1})
+	imgui.PushStyleColorImVec4(.ButtonHovered, {0.25, 0.5, 0.95, 1})
+	imgui.PushStyleColorImVec4(.ButtonActive, {0.3, 0.58, 1, 1})
+	if imgui.Button(next_label, {-1, footer_height}) do show_step_next()
+	imgui.PopStyleColor(3)
+	imgui.EndDisabled()
+	if locked {
+		elapsed := f32(gm.frame.last_time - state.fired_at_ms) / SHOW_STEP_LOCKOUT_MS
+		start := imgui.GetItemRectMin()
+		end := imgui.GetItemRectMax()
+		imgui.DrawList_AddRectFilled(
+			imgui.GetWindowDrawList(),
+			{start.x, end.y - 6},
+			{start.x + (end.x - start.x) * elapsed, end.y},
+			imgui.GetColorU32ImVec4({1, 1, 1, 0.6}),
+			3,
+		)
+	}
+	imgui.PopStyleVar()
+	imgui.PopFont()
 
 	imgui.End()
 }

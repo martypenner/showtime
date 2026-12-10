@@ -23,6 +23,23 @@ App_Settings :: struct {
 	music_track_bounds: map[string]MusicTrackBounds,
 	played_track_paths: map[string]bool,
 	video_pages:        map[string]VideoPlaybackMode,
+	controls_mode:      Controls_Mode,
+}
+
+settings_app_load :: proc() -> App_Settings {
+	settings := App_Settings {
+		use_house_music  = DefaultSoundSettings.use_house_music,
+		fade_in_time     = DefaultSoundSettings.fade_in_time,
+		fade_out_time    = DefaultSoundSettings.fade_out_time,
+		start_next_time  = DefaultSoundSettings.start_next_time,
+		shuffle          = DefaultSoundSettings.shuffle,
+		loop             = DefaultSoundSettings.loop,
+		normalize_volume = DefaultSoundSettings.normalize_volume,
+		target_loudness  = DefaultSoundSettings.target_loudness,
+		video_pages      = make(map[string]VideoPlaybackMode),
+	}
+	settings_load(&settings)
+	return settings
 }
 
 settings_load :: proc(settings: ^$T, allocator := context.allocator) {
@@ -76,6 +93,7 @@ settings_save :: proc() {
 		music_track_bounds = bounds,
 		played_track_paths = played,
 		video_pages        = video_entity_get().video.settings.pages,
+		controls_mode      = gm.controls_mode,
 	}
 	data, json_err := json.marshal(
 		settings,

@@ -66,9 +66,8 @@ settings_roundtrip_preserves_sound_and_video :: proc(t: ^testing.T) {
 		os.set_working_directory(previous_dir)
 		os.remove(dir)
 	}
-	sound := sound_settings_load_from_disk()
-	testing.expect_value(t, sound.fade_in_time, DefaultSoundSettings.fade_in_time)
-	testing.expect_value(t, sound.duck_gain, f32(1))
+	testing.expect_value(t, settings_app_load().fade_in_time, DefaultSoundSettings.fade_in_time)
+	sound := DefaultSoundSettings
 	sound.use_house_music = true
 	sound.fade_in_time = 3.5
 	sound.fade_out_time = 2.5
@@ -94,7 +93,7 @@ settings_roundtrip_preserves_sound_and_video :: proc(t: ^testing.T) {
 	}
 	settings_save()
 
-	loaded_sound := sound_settings_load_from_disk()
+	loaded_sound := settings_app_load()
 	persisted: App_Settings
 	settings_load(&persisted)
 	loaded_video: VideoSettings
@@ -119,7 +118,7 @@ settings_roundtrip_preserves_sound_and_video :: proc(t: ^testing.T) {
 	sound.settings_save_time_left = SOUND_SETTINGS_SAVE_DEBOUNCE_DURATION
 	video.video.settings.pages["opener"] = .Still
 	settings_save()
-	loaded_sound = sound_settings_load_from_disk()
+	loaded_sound = settings_app_load()
 	persisted = {}
 	settings_load(&persisted)
 	loaded_video = {}
@@ -134,7 +133,7 @@ settings_roundtrip_preserves_sound_and_video :: proc(t: ^testing.T) {
 	// keeping the played path.
 	track_bounds_delete("music.mp3")
 	settings_save()
-	loaded_sound = sound_settings_load_from_disk()
+	loaded_sound = settings_app_load()
 	persisted = {}
 	settings_load(&persisted)
 	_, has_bounds := persisted.music_track_bounds["music.mp3"]
@@ -186,7 +185,8 @@ settings_roundtrip_keeps_bounds_of_unavailable_track :: proc(t: ^testing.T) {
 	}
 	here := entity_track_create("here.mp3", "here")
 	entity_must_get(here).track.duration_s = 30
-	track_settings_load(&sound)
+	loaded := settings_app_load()
+	track_settings_load(&sound, &loaded)
 	testing.expect_value(t, entity_must_get(here).track.bounds_start_s, f32(2))
 	testing.expect(t, entity_must_get(here).track.played)
 	gone := entity_track_handle_for_path("gone.mp3")
@@ -252,7 +252,7 @@ video_page_mode_owns_filename_and_updates_playback :: proc(t: ^testing.T) {
 	loaded: VideoSettings
 	settings_load(&loaded)
 	testing.expect_value(t, loaded.pages["opener"], VideoPlaybackMode.Once)
-	loaded_sound := sound_settings_load_from_disk()
+	loaded_sound := settings_app_load()
 	testing.expect_value(t, loaded_sound.target_loudness, f32(-10))
 }
 
@@ -263,7 +263,7 @@ video_playing_timer_owns_projection :: proc(t: ^testing.T) {
 	defer context.allocator = game_test_arena_destroy(&arena)
 	gm = game_memory_make()
 
-	video_init()
+	video_init(settings_app_load().video_pages)
 
 	// Nothing selected yet: the projection is blank.
 	testing.expect_value(t, projection_source_resolve(), ProjectionSource.Blank)

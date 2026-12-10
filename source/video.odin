@@ -35,13 +35,12 @@ video_entity_ensure :: proc() -> Entity_Handle {
 	return entity_create({.Video, .Projection}, "Video")
 }
 
-video_init :: proc() {
+video_init :: proc(pages: map[string]VideoPlaybackMode) {
 	entity := entity_must_get(video_entity_ensure())
 	entity.video.pages = make([dynamic]VideoPage, 0, 8)
 	entity.video.retired = make([dynamic]^VideoPlayback, 0, 2)
 
-	entity.video.settings.pages = make(map[string]VideoPlaybackMode)
-	settings_load(&entity.video.settings)
+	entity.video.settings.pages = pages
 
 	video_pages_load(entity)
 }

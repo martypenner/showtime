@@ -81,6 +81,13 @@ GameMemory :: struct {
 	game_mode:             struct {
 		sounds_like_a_song_playlist: Entity_Handle,
 	},
+	controls_mode:         Controls_Mode,
+	show_mode:             struct {
+		step:           Show_Step,
+		fired:          bool,
+		fired_at_ms:    u64,
+		scroll_pending: bool,
+	},
 	scores:                ^ScoreState,
 	tracks:                map[string]GeneratedTrack,
 	tracks_data:           []byte,
@@ -148,12 +155,26 @@ update :: proc() {
 			if kind != .Controls do continue
 			#partial switch event.type {
 			case .KEY_DOWN:
-				if !event.key.repeat ||
-				   event.key.key == sdl.K_PLUS ||
-				   event.key.key == sdl.K_EQUALS ||
-				   event.key.key == sdl.K_MINUS {
-					if gm.active_tab == .Controls && !display.io.WantTextInput {
-						hotkeys_handle_key(event.key.key)
+				switch gm.controls_mode {
+				case .Show:
+					switch event.key.key {
+					case sdl.K_PLUS, sdl.K_EQUALS:
+						music_volume_adjust(+0.005)
+					case sdl.K_MINUS:
+						music_volume_adjust(-0.005)
+					case sdl.K_SPACE, sdl.K_RIGHT:
+						if !event.key.repeat do show_step_next()
+					case sdl.K_LEFT:
+						if !event.key.repeat do show_step_previous()
+					}
+				case .Full:
+					if !event.key.repeat ||
+					   event.key.key == sdl.K_PLUS ||
+					   event.key.key == sdl.K_EQUALS ||
+					   event.key.key == sdl.K_MINUS {
+						if gm.active_tab == .Controls && !display.io.WantTextInput {
+							hotkeys_handle_key(event.key.key)
+						}
 					}
 				}
 			}
@@ -166,7 +187,12 @@ update :: proc() {
 draw :: proc() {
 	profiler_scope("draw")
 	draw_display(.Projection, projection_draw)
-	draw_display(.Controls, controls_draw)
+	switch gm.controls_mode {
+	case .Full:
+		draw_display(.Controls, controls_draw)
+	case .Show:
+		draw_display(.Controls, show_draw)
+	}
 }
 
 ProjectionSource :: enum u8 {
@@ -356,9 +382,11 @@ game_init :: proc() {
 	// Reuse the existing root instead of allocating a second one.
 	if gm == nil do gm = game_memory_make()
 
-	gm.sound_settings = sound_settings_init()
+	persisted := settings_app_load()
+	gm.sound_settings = sound_settings_init(&persisted)
+	controls_mode_set(persisted.controls_mode)
 
-	video_init()
+	video_init(persisted.video_pages)
 
 	gm.scores = score_init()
 	imgui.SetCurrentContext(gm.displays[.Projection].imgui_context)
