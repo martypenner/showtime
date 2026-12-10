@@ -36,7 +36,7 @@ timers_start :: proc(index: int) {
 	timer := timer_at(index)
 	timer.timer.done = false
 	timer.timer.running = true
-	timer.cue.fired = Cue_Triggers{}
+	timer.cue.fired = Cue_Actions{}
 	timer.timer.start_tick = sdl.GetTicks()
 }
 

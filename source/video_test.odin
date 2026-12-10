@@ -636,46 +636,34 @@ cue_dispatch_fade_out_flags :: proc(t: ^testing.T) {
 	sound := DefaultSoundSettings
 	gm.sound_settings = &sound
 
-	// Fade_Out with the Video cap fades over the shared fade_out_s.
+	// Fade_Video fades over the shared fade_out_s.
 	fade := Entity_Cue {
-		caps       = {.Has_Video},
-		triggers   = {.Fade_Out},
+		actions    = {.Fade_Video},
 		fade_out_s = 0.5,
 	}
 	fired := cue_dispatch(&fade)
-	testing.expect_value(t, fired, Cue_Triggers{.Fade_Out})
+	testing.expect_value(t, fired, Cue_Actions{.Fade_Video})
 	testing.expect_value(t, video.fade.remaining_s, f32(0.5))
 	testing.expect_value(t, video.fade.duration_s, f32(0.5))
 
-	// Fade_Out with the Music cap records without touching video.
+	// Fade_Music records without touching video.
 	video.video.active = nil
 	video.fade = {}
 	music_fade := Entity_Cue {
-		caps       = {.Has_Music},
-		triggers   = {.Fade_Out},
+		actions    = {.Fade_Music},
 		fade_out_s = 0.5,
 	}
 	fired = cue_dispatch(&music_fade)
-	testing.expect_value(t, fired, Cue_Triggers{.Fade_Out})
-	testing.expect_value(t, video.fade.remaining_s, f32(0))
-
-	// Fade_Out without a fadeable cap stays inert.
-	bare := Entity_Cue {
-		triggers   = {.Fade_Out},
-		fade_out_s = 0.5,
-	}
-	fired = cue_dispatch(&bare)
-	testing.expect_value(t, fired, Cue_Triggers{})
+	testing.expect_value(t, fired, Cue_Actions{.Fade_Music})
 	testing.expect_value(t, video.fade.remaining_s, f32(0))
 
 	// An unrelated cue leaves a fresh deck alone.
 	gm.sound_settings = nil
 	plain := Entity_Cue {
-		caps     = {.Has_Music},
-		triggers = {.Music},
+		actions = {.Music},
 	}
 	fired = cue_dispatch(&plain)
-	testing.expect_value(t, fired, Cue_Triggers{.Music})
+	testing.expect_value(t, fired, Cue_Actions{.Music})
 	testing.expect_value(t, video.fade.remaining_s, f32(0))
 }
 

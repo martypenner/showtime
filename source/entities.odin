@@ -60,9 +60,8 @@ Entity_Timer :: struct {
 }
 
 Entity_Cue :: struct {
-	caps:              Cue_Caps,
-	triggers:          Cue_Triggers,
-	fired:             Cue_Triggers,
+	actions:           Cue_Actions,
+	fired:             Cue_Actions,
 	sound:             SoundEffectName,
 	sound_volume:      f32,
 	playlist:          Entity_Handle,

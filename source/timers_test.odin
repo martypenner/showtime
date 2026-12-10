@@ -210,17 +210,6 @@ timer_blink_alpha_maps_sine_phase_through_envelope :: proc(t: ^testing.T) {
 }
 
 @(test)
-cue_fire_mask_needs_capability_and_fires_several_at_once :: proc(t: ^testing.T) {
-	fire := cue_fire_mask(
-		{.Has_Sound, .Has_Music, .Has_Lighting},
-		{.Sound, .Music, .Lighting, .Video},
-	)
-	testing.expect(t, fire == Cue_Triggers{.Sound, .Music, .Lighting})
-	testing.expect(t, cue_fire_mask(Cue_Caps{}, {.Sound}) == Cue_Triggers{})
-	testing.expect(t, cue_fire_mask({.Has_Sound}, Cue_Triggers{}) == Cue_Triggers{})
-}
-
-@(test)
 timer_expiry_dispatches_several_cues_at_once :: proc(t: ^testing.T) {
 	arena: GameTestArena
 	context.allocator = game_test_arena_init(&arena)
@@ -232,31 +221,19 @@ timer_expiry_dispatches_several_cues_at_once :: proc(t: ^testing.T) {
 	gm.scores = nil
 
 	testing.expect(t, timers_add("multi", 10) != ENTITY_HANDLE_NIL)
-	timer_at(0).cue.caps = {.Has_Sound, .Has_Music, .Has_Lighting, .Has_Video, .Has_Score}
-	timer_at(0).cue.triggers = {.Sound, .Music, .Lighting, .Video, .Score}
+	timer_at(0).cue.actions = {.Sound, .Music, .Lighting, .Video, .Score}
 	timers_start(0)
 	timers_update(10.5)
 	testing.expect(t, timer_at(0).timer.done)
 	testing.expect(
 		t,
-		timer_at(0).cue.fired == Cue_Triggers{.Sound, .Music, .Lighting, .Video, .Score},
+		timer_at(0).cue.fired == Cue_Actions{.Sound, .Music, .Lighting, .Video, .Score},
 		"one expiry should dispatch every armed cue at once",
-	)
-
-	testing.expect(t, timers_add("inert", 5) != ENTITY_HANDLE_NIL)
-	timer_at(1).cue.triggers = {.Sound}
-	timers_start(1)
-	timers_update(6)
-	testing.expect(t, timer_at(1).timer.done)
-	testing.expect(
-		t,
-		timer_at(1).cue.fired == Cue_Triggers{},
-		"a cue without its capability should stay inert",
 	)
 }
 
 @(test)
-timers_cue_arm_helpers_set_caps_cues_and_payload :: proc(t: ^testing.T) {
+timers_cue_arm_helpers_set_actions_and_payload :: proc(t: ^testing.T) {
 	arena: GameTestArena
 	context.allocator = game_test_arena_init(&arena)
 	defer context.allocator = game_test_arena_destroy(&arena)
@@ -268,11 +245,7 @@ timers_cue_arm_helpers_set_caps_cues_and_payload :: proc(t: ^testing.T) {
 	timers_cue_arm_music(0, .Show_Starters, 0.5, 1, 2)
 	timers_cue_arm_lighting(0, .Scene)
 	timers_cue_arm_projection(0, true, false)
-	testing.expect(
-		t,
-		timer_at(0).cue.caps == Cue_Caps{.Has_Sound, .Has_Music, .Has_Lighting, .Has_Video},
-	)
-	testing.expect(t, timer_at(0).cue.triggers == Cue_Triggers{.Sound, .Music, .Lighting, .Video})
+	testing.expect(t, timer_at(0).cue.actions == Cue_Actions{.Sound, .Music, .Lighting, .Video})
 	testing.expect_value(t, timer_at(0).cue.sound_volume, f32(0.7))
 	testing.expect(t, timer_at(0).cue.playlist == playlist_handle)
 	testing.expect_value(t, timer_at(0).cue.music_volume, f32(0.5))
@@ -300,7 +273,7 @@ timer_expiry_applies_video_and_score_payloads :: proc(t: ^testing.T) {
 	timers_start(0)
 	timers_update(6)
 	testing.expect(t, timer_at(0).timer.done)
-	testing.expect(t, timer_at(0).cue.fired == Cue_Triggers{.Video, .Score})
+	testing.expect(t, timer_at(0).cue.fired == Cue_Actions{.Video, .Score})
 	// A cued page that no longer exists leaves the selection alone.
 	testing.expect_value(t, video_entity_get().video.selected, "")
 	testing.expect(t, gm.scores.active >= 0)

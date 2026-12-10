@@ -240,8 +240,7 @@ music_browser_track_selected :: proc() -> Entity_Handle {
 
 show_pre_show :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Music, .Has_Lighting},
-		triggers          = {.Music, .Lighting},
+		actions           = {.Music, .Lighting},
 		playlist          = entity_playlist_handle_for_name(.Kids_on_Bikes_80s_Explore),
 		music_volume      = 0.3,
 		fade_in_s         = gm.sound_settings.fade_in_time,
@@ -254,8 +253,7 @@ show_pre_show :: proc() {
 
 show_arena_pre_show :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Music, .Has_Lighting},
-		triggers          = {.Music, .Lighting},
+		actions           = {.Music, .Lighting},
 		playlist          = entity_playlist_handle_for_name(.Arena_Pre_show),
 		music_volume      = 0.2,
 		fade_in_s         = gm.sound_settings.fade_in_time,
@@ -268,8 +266,7 @@ show_arena_pre_show :: proc() {
 
 show_start :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Music},
-		triggers     = {.Music},
+		actions      = {.Music},
 		playlist     = entity_playlist_handle_for_name(.Show_Starters),
 		music_volume = 0.7,
 		fade_in_s    = 0.5,
@@ -280,8 +277,7 @@ show_start :: proc() {
 
 show_post_show :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Music, .Has_Lighting},
-		triggers          = {.Music, .Lighting},
+		actions           = {.Music, .Lighting},
 		playlist          = entity_playlist_handle_for_name(.Kids_on_Bikes_80s_Explore),
 		music_volume      = 0.7,
 		fade_in_s         = gm.sound_settings.fade_in_time,
@@ -294,14 +290,12 @@ show_post_show :: proc() {
 
 show_to_house :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Lighting},
-		triggers          = {.Lighting},
+		actions           = {.Lighting},
 		look              = .House,
 		lighting_fx_reset = true,
 	}
 	if gm.sound_settings.use_house_music {
-		cue.caps += {.Has_Music}
-		cue.triggers += {.Music}
+		cue.actions += {.Music}
 		cue.playlist = entity_playlist_handle_for_name(.Kids_on_Bikes_80s_Explore)
 		cue.music_volume = 0.05
 		cue.fade_in_s = gm.sound_settings.fade_in_time
@@ -340,8 +334,7 @@ show_scene_ramp :: proc() {
 
 show_scene_fade :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Music, .Has_Lighting, .Has_Video},
-		triggers          = {.Lighting, .Fade_Out},
+		actions           = {.Lighting, .Fade_Music, .Fade_Video},
 		fade_out_s        = 2,
 		look              = .SceneWithFullFade,
 		lighting_fx_reset = true,
@@ -372,8 +365,7 @@ show_ave_maria :: proc() {
 		}
 	} else {
 		cue := Entity_Cue {
-			caps         = {.Has_Music},
-			triggers     = {.Music},
+			actions      = {.Music},
 			playlist     = entity_playlist_handle_for_name(.Ave_Maria),
 			music_volume = 0.8,
 			fade_in_s    = gm.sound_settings.fade_in_time,
@@ -404,8 +396,7 @@ game_innuendo :: proc() {
 		music_playbacks_fade_all(2)
 	} else {
 		cue := Entity_Cue {
-			caps         = {.Has_Music},
-			triggers     = {.Music},
+			actions      = {.Music},
 			playlist     = entity_playlist_handle_for_name(.Sex_With_Me),
 			music_volume = 0.6,
 			fade_in_s    = gm.sound_settings.fade_in_time,
@@ -504,8 +495,7 @@ game_challenge :: proc() {
 
 game_final_showdown :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound, .Has_Lighting},
-		triggers     = {.Sound, .Lighting},
+		actions      = {.Sound, .Lighting},
 		sound        = ._810166_Long_Brass_Stab,
 		sound_volume = 1,
 		look         = .FinalShowdown,
@@ -525,8 +515,7 @@ game_irish_drinking_song :: proc() {
 
 
 	cue := Entity_Cue {
-		caps              = {.Has_Lighting},
-		triggers          = {.Lighting},
+		actions           = {.Lighting},
 		look              = .Scene,
 		lighting_fx_reset = true,
 	}
@@ -535,8 +524,7 @@ game_irish_drinking_song :: proc() {
 
 lighting_house :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Lighting},
-		triggers          = {.Lighting},
+		actions           = {.Lighting},
 		look              = .House,
 		lighting_fx_reset = true,
 	}
@@ -545,8 +533,7 @@ lighting_house :: proc() {
 
 lighting_scene :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Lighting},
-		triggers          = {.Lighting},
+		actions           = {.Lighting},
 		look              = .Scene,
 		lighting_fx_reset = true,
 	}
@@ -555,8 +542,7 @@ lighting_scene :: proc() {
 
 lighting_scene_fade :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Lighting, .Has_Video},
-		triggers          = {.Lighting, .Fade_Out},
+		actions           = {.Lighting, .Fade_Video},
 		fade_out_s        = 2,
 		look              = .SceneWithFullFade,
 		lighting_fx_reset = true,
@@ -571,8 +557,7 @@ lighting_fade_to_black :: proc() {
 		{{0, lighting_state(lighting_entity_ensure()).fx[.Blackout].weight_current}, {2, 1}},
 	)
 	fade := Entity_Cue {
-		caps       = {.Has_Video},
-		triggers   = {.Fade_Out},
+		actions    = {.Fade_Video},
 		fade_out_s = 2,
 	}
 	cue_dispatch(&fade)
@@ -586,8 +571,7 @@ lighting_cut_to_black :: proc() {
 
 lighting_center_focus :: proc() {
 	cue := Entity_Cue {
-		caps              = {.Has_Lighting},
-		triggers          = {.Lighting},
+		actions           = {.Lighting},
 		look              = .CenterFocus,
 		lighting_fx_reset = true,
 	}
@@ -621,8 +605,7 @@ lighting_pulsing_toggle :: proc() {
 
 sound_play_break_glass :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Glass_Breaking_Sound_Effect_HD_Glass_Shattering_Sound_Effect_TcnufvBffcY,
 		sound_volume = 0.9,
 	}
@@ -631,8 +614,7 @@ sound_play_break_glass :: proc() {
 
 sound_play_gunshot :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Single_Gunshot_54_40780,
 		sound_volume = 0.7,
 	}
@@ -641,8 +623,7 @@ sound_play_gunshot :: proc() {
 
 sound_play_scream_lady :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Woman_Screaming_Sfx_Screaming_Sound_Effect_320169,
 		sound_volume = 0.7,
 	}
@@ -651,8 +632,7 @@ sound_play_scream_lady :: proc() {
 
 sound_play_fireworks :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Fireworks_13_419033,
 		sound_volume = 0.4,
 	}
@@ -661,8 +641,7 @@ sound_play_fireworks :: proc() {
 
 sound_play_train_horn :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Train_Horn_337875,
 		sound_volume = 0.9,
 	}
@@ -671,8 +650,7 @@ sound_play_train_horn :: proc() {
 
 sound_play_tick_tick_ding :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Ticktickding,
 		sound_volume = 1.0,
 	}
@@ -681,8 +659,7 @@ sound_play_tick_tick_ding :: proc() {
 
 sound_play_ding :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Ding_126626,
 		sound_volume = 1.1,
 	}
@@ -691,8 +668,7 @@ sound_play_ding :: proc() {
 
 sound_play_lightning :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Lightning_237994,
 		sound_volume = 0.8,
 	}
@@ -701,8 +677,7 @@ sound_play_lightning :: proc() {
 
 sound_play_rain :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Calming_Rain_257596,
 		sound_volume = 0.3,
 	}
@@ -711,8 +686,7 @@ sound_play_rain :: proc() {
 
 sound_play_meow :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Cat_Meow,
 		sound_volume = 0.7,
 	}
@@ -721,8 +695,7 @@ sound_play_meow :: proc() {
 
 sound_play_yeeeaaahhh :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Yeeeeaaaaaaaahh,
 		sound_volume = 1,
 	}
@@ -731,8 +704,7 @@ sound_play_yeeeaaahhh :: proc() {
 
 sound_play_buzzer :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = ._244932_Kwahmah_02_Short_Buzzer,
 		sound_volume = 0.4,
 	}
@@ -741,8 +713,7 @@ sound_play_buzzer :: proc() {
 
 sound_play_whistle :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = ._495367_Kirkpatricklive_Coach_Whistle_35_Long,
 		sound_volume = 0.5,
 	}
@@ -751,8 +722,7 @@ sound_play_whistle :: proc() {
 
 sound_play_rimshot :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = ._276687_Comedy_Rimshot,
 		sound_volume = 1.2,
 	}
@@ -761,8 +731,7 @@ sound_play_rimshot :: proc() {
 
 sound_play_orchestral_hits :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Double_Orchestral_Hits_C,
 		sound_volume = 1.0,
 	}
@@ -771,8 +740,7 @@ sound_play_orchestral_hits :: proc() {
 
 sound_play_game_show_sting :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = ._502152_Game_Show_Brass_Intro_Sting,
 		sound_volume = 0.4,
 	}
@@ -781,8 +749,7 @@ sound_play_game_show_sting :: proc() {
 
 sound_play_dun_dun_dun :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = .Dun_Dun_Dun,
 		sound_volume = 1.0,
 	}
@@ -791,8 +758,7 @@ sound_play_dun_dun_dun :: proc() {
 
 sound_play_brass_stab :: proc() {
 	cue := Entity_Cue {
-		caps         = {.Has_Sound},
-		triggers     = {.Sound},
+		actions      = {.Sound},
 		sound        = ._810166_Long_Brass_Stab,
 		sound_volume = 1.0,
 	}
