@@ -53,6 +53,8 @@ Entity_Fade :: struct {
 
 Entity_Timer :: struct {
 	remaining_s:       f32,
+	// Running time since the last start from zero; pauses don't count.
+	elapsed_s:         f32,
 	running:           bool,
 	done:              bool,
 	flash_remaining_s: f32,
@@ -72,6 +74,8 @@ Entity_Cue :: struct {
 	lighting_fx_reset: bool,
 	video_page:        string,
 	scoreboard:        Score_Board,
+	timer_label:       string,
+	timer_s:           f32,
 }
 
 Entity_Mark :: struct {

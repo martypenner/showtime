@@ -508,9 +508,7 @@ music_playback_volume_set :: proc(playback: ^MusicPlayback, points: []Envelope_P
 		ensure(point.at_seconds >= 0 && point.value >= 0)
 		if point.value == 0 do ensure(point_index == 0 || point_index == len(points) - 1)
 		if point_index > 0 {
-			previous := points[point_index - 1]
-			ensure(point.at_seconds > previous.at_seconds)
-			if point.value != 0 do ensure(point.value >= previous.value)
+			ensure(point.at_seconds > points[point_index - 1].at_seconds)
 		}
 	}
 
@@ -573,7 +571,12 @@ music_playback_volume_set :: proc(playback: ^MusicPlayback, points: []Envelope_P
 		)
 		playback.stopping = true
 	} else {
-		ensure(second.value == first.value)
+		ensure(
+			mixer.SetTrackGain(
+				playback.mixer_track,
+				first.value * gain_multiplier * gm.sound_settings.duck_gain,
+			),
+		)
 	}
 }
 
@@ -924,8 +927,12 @@ music_playback_update :: proc(playback: ^MusicPlayback) -> bool {
 			int(playback.volume_point_next),
 			int(playback.volume_point_count) - 1,
 		)
+		volume := playback.volume_points[destination_index].value
+		if destination_index > 0 && volume < playback.volume_points[destination_index - 1].value {
+			volume = music_playback_volume_at(playback, frame)
+		}
 		gain :=
-			playback.volume_points[destination_index].value *
+			volume *
 			track_volume_multiplier(generated_track.active_rms) *
 			gm.sound_settings.duck_gain
 		if mixer.GetTrackGain(playback.mixer_track) != gain {

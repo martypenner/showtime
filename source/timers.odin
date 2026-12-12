@@ -34,6 +34,7 @@ timers_add :: proc(label: string, duration_s_in: f32) -> Entity_Handle {
 
 timers_start :: proc(index: int) {
 	timer := timer_at(index)
+	if timer.timer.done do timer.timer.elapsed_s = 0
 	timer.timer.done = false
 	timer.timer.running = true
 	timer.cue.fired = Cue_Actions{}
@@ -91,11 +92,12 @@ timers_marks_count :: proc() -> int {
 
 timers_mark :: proc(index: int) -> bool {
 	timer := timer_at(index)
-	if len(timer.label) == 0 || timer.timer.done || timer.timer.start_tick == 0 do return false
+	if len(timer.label) == 0 || timer.timer.done do return false
+	if !timer.timer.running && timer.timer.elapsed_s == 0 do return false
 
 	handle := entity_create({.Mark}, timer.label)
 	mark := entity_must_get(handle)
-	mark.mark.elapsed_s = f32(sdl.GetTicks() - timer.timer.start_tick) / 1000
+	mark.mark.elapsed_s = timer.timer.elapsed_s
 	return true
 }
 
@@ -106,8 +108,7 @@ timers_marks_clear :: proc() {
 timers_submit_input :: proc() {
 	label := strings.trim_space(string(cstring(&gm.timer_ui.label_input[0])))
 	if len(label) == 0 do label = "Timer"
-	gm.timer_serial_next += 1
-	timers_add(fmt.tprintf("%d. %s", gm.timer_serial_next, label), gm.timer_ui.seconds_input)
+	timers_add(label, gm.timer_ui.seconds_input)
 	gm.timer_ui.label_input[0] = 0
 	gm.timer_ui.seconds_input = DEFAULT_TIMER_SECONDS
 }
@@ -128,6 +129,7 @@ timers_update :: proc(dt: f32) {
 
 		countdown_tick(&entity.timer.flash_remaining_s, dt)
 		if entity.timer.running && !entity.timer.done {
+			entity.timer.elapsed_s += dt
 			if countdown_tick(&entity.timer.remaining_s, dt) {
 				entity.timer.done = true
 				entity.timer.flash_remaining_s = TIMER_BLINK_SECONDS

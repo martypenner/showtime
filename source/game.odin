@@ -68,7 +68,6 @@ GameMemory :: struct {
 		fx_osc_address: [LightingFxKind]string,
 	},
 	active_tab:            Tab,
-	timer_serial_next:     int,
 	timer_ui:              struct {
 		label_input:   [64]u8,
 		seconds_input: f32,
