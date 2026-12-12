@@ -71,7 +71,7 @@ Entity_Cue :: struct {
 	look:              LightingLook,
 	lighting_fx_reset: bool,
 	video_page:        string,
-	scoreboard:        int,
+	scoreboard:        Score_Board,
 }
 
 Entity_Mark :: struct {
@@ -126,8 +126,8 @@ Entity_Lighting :: struct {
 }
 
 Entity_Score :: struct {
-	red:                 u16,
-	blue:                u16,
+	red:                 string,
+	blue:                string,
 	background_filename: string,
 	background_texture:  ^sdl.Texture,
 	background_missing:  bool,

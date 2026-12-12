@@ -12,9 +12,13 @@ Cue_Action :: enum u8 {
 	Score,
 	Fade_Music,
 	Fade_Video,
+	Timer_Start,
+	Timer_Pause,
+	Timer_Mark,
+	Timer_Stop,
 }
 
-Cue_Actions :: bit_set[Cue_Action;u8]
+Cue_Actions :: bit_set[Cue_Action;u16]
 
 // Fire every action of one cue at once, recording them. Missing subsystems skip
 // their side effect while the record still shows the dispatch.
@@ -37,22 +41,42 @@ cue_dispatch :: proc(cue: ^Entity_Cue) -> Cue_Actions {
 		// needs to switch pages. A page the deck no longer has leaves the
 		// selection alone.
 		if video_entity_get() != nil && len(cue.video_page) > 0 {
-			video_page_show(cue.video_page)
+			if _, ok := video_page_find(cue.video_page); ok {
+				score_projection_hide()
+				video_page_show(cue.video_page)
+			}
 		}
 	}
 	if .Score in fire && gm.scores != nil {
-		if cue.scoreboard >= 0 && cue.scoreboard < len(gm.entities.score) {
-			score_board_select(cue.scoreboard)
-			gm.scores.active = cue.scoreboard
-		} else if gm.scores.active < 0 {
-			gm.scores.active = score_board_selected()
-		}
+		score_board_select(int(cue.scoreboard))
+		gm.scores.active = int(cue.scoreboard)
 	}
 	if .Fade_Music in fire && gm.sound_settings != nil {
 		music_playbacks_fade_all(cue.fade_out_s)
 	}
 	if .Fade_Video in fire && video_entity_get() != nil {
 		video_fade_start(cue.fade_out_s)
+	}
+	if fire & {.Timer_Start, .Timer_Pause, .Timer_Mark, .Timer_Stop} != {} {
+		ensure(len(cue.timer_label) > 0)
+		// Stepping backwards through a show can pause, mark or stop a timer
+		// that was never started, so a missing timer is not an error.
+		index := -1
+		for handle, i in gm.entities.timer {
+			if entity_must_get(handle).label == cue.timer_label do index = i
+		}
+		if .Timer_Start in fire {
+			if index < 0 {
+				timers_add(cue.timer_label, cue.timer_s)
+				index = len(gm.entities.timer) - 1
+			}
+			timer := timer_at(index)
+			if timer.timer.done do timer.timer.remaining_s = cue.timer_s
+			if !timer.timer.running || timer.timer.done do timers_start(index)
+		}
+		if .Timer_Pause in fire && index >= 0 do timer_at(index).timer.running = false
+		if .Timer_Mark in fire && index >= 0 do timers_mark(index)
+		if .Timer_Stop in fire && index >= 0 do timers_stop(index)
 	}
 	return fire
 }
@@ -103,7 +127,7 @@ timers_cue_arm_projection :: proc(
 	index: int,
 	video, score: bool,
 	video_page := "",
-	scoreboard := -1,
+	scoreboard := Score_Board.Game,
 ) {
 	timer := timer_at(index)
 	if video {

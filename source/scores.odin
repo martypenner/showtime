@@ -24,8 +24,14 @@ Score_Seed :: struct {
 	regions:             [Score_Team]Score_Region,
 }
 
-SCORE_SEEDS :: [3]Score_Seed {
-	{
+Score_Board :: enum u8 {
+	Game,
+	Final,
+	Season,
+}
+
+SCORE_SEEDS :: [Score_Board]Score_Seed {
+	.Game = {
 		name = "Game",
 		background_filename = "assets/images/score_background_1.png",
 		regions = {
@@ -33,7 +39,7 @@ SCORE_SEEDS :: [3]Score_Seed {
 			.Blue = {x = 0.60, y = 0.50, w = 0.30, h = 0.42},
 		},
 	},
-	{
+	.Final = {
 		name = "Final",
 		background_filename = "assets/images/score_background_2.png",
 		regions = {
@@ -41,7 +47,7 @@ SCORE_SEEDS :: [3]Score_Seed {
 			.Blue = {x = 0.60, y = 0.50, w = 0.30, h = 0.42},
 		},
 	},
-	{
+	.Season = {
 		name = "Season",
 		background_filename = "assets/images/score_background_3.png",
 		regions = {
@@ -55,25 +61,30 @@ score_init :: proc() -> ^ScoreState {
 	state := new(ScoreState)
 	state.active = -1
 	score_entities_ensure()
-	for handle in gm.entities.score {
+	for handle, index in gm.entities.score {
 		entity, ok := entity_get(handle)
 		ensure(ok)
-		entity.score.red = 0
-		entity.score.blue = 0
+		if index == cast(int)Score_Board.Season {
+			entity.score.red = "1"
+			entity.score.blue = "1"
+		} else {
+			entity.score.red = "0"
+			entity.score.blue = "0"
+		}
 	}
 	return state
 }
 
 score_entities_ensure :: proc() {
-	seeds := SCORE_SEEDS
-	for i in 0 ..< len(seeds) {
+	for seed, board in SCORE_SEEDS {
+		i := int(board)
 		if i < len(gm.entities.score) {
 			if _, ok := entity_get(gm.entities.score[i]); ok do continue
 		}
-		handle := entity_create({.Score, .Projection}, seeds[i].name)
+		handle := entity_create({.Score, .Projection}, seed.name)
 		entity := entity_must_get(handle)
-		entity.score.background_filename = seeds[i].background_filename
-		entity.score.regions = seeds[i].regions
+		entity.score.background_filename = seed.background_filename
+		entity.score.regions = seed.regions
 	}
 }
 
@@ -143,15 +154,14 @@ score_board_active :: proc() -> ^Entity {
 	return entity_must_get(gm.entities.score[score_board_selected()])
 }
 
-score_value_set :: proc(team: Score_Team, value: i64) {
+score_value_set :: proc(team: Score_Team, value: string) {
 	if gm.scores == nil do return
 	board := score_board_active()
-	clamped := u16(clamp(value, 0, SCORE_MAX))
 	switch team {
 	case .Red:
-		board.score.red = clamped
+		board.score.red = value
 	case .Blue:
-		board.score.blue = clamped
+		board.score.blue = value
 	}
 	// Game and Final show the same scores.
 	if score_board_selected() < 2 {
@@ -164,7 +174,7 @@ score_value_set :: proc(team: Score_Team, value: i64) {
 	}
 }
 
-score_value_get :: proc(state: ^ScoreState, team: Score_Team) -> u16 {
+score_value_get :: proc(state: ^ScoreState, team: Score_Team) -> string {
 	ensure(state != nil)
 	active := max(state.active, 0)
 	ensure(active < len(gm.entities.score))
@@ -175,12 +185,12 @@ score_value_get :: proc(state: ^ScoreState, team: Score_Team) -> u16 {
 	case .Blue:
 		return board.score.blue
 	}
-	return 0
+	return "0"
 }
 
 score_reset :: proc() {
-	score_value_set(.Red, 0)
-	score_value_set(.Blue, 0)
+	score_value_set(.Red, "0")
+	score_value_set(.Blue, "0")
 }
 
 score_controls_draw :: proc() {
@@ -210,11 +220,14 @@ score_controls_draw :: proc() {
 	}
 
 	board := score_board_active()
-
-	red := c.int(board.score.red)
-	if imgui.InputInt("Red score", &red) {score_value_set(.Red, i64(red))}
-	blue := c.int(board.score.blue)
-	if imgui.InputInt("Blue score", &blue) {score_value_set(.Blue, i64(blue))}
+	red := strings.clone_to_cstring(board.score.red, context.temp_allocator)
+	if imgui.InputText("Red score", red, uint(len(red))) {
+		score_value_set(.Red, board.score.red)
+	}
+	blue := strings.clone_to_cstring(board.score.blue, context.temp_allocator)
+	if imgui.InputText("Blue score", blue, uint(len(blue))) {
+		score_value_set(.Blue, board.score.blue)
+	}
 
 	if imgui.Button("Reset scores") {score_reset()}
 }
