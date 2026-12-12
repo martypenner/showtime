@@ -114,8 +114,7 @@ Entity_Lighting :: struct {
 }
 
 Entity_Score :: struct {
-	red:                 string,
-	blue:                string,
+	text:                [Score_Team][SCORE_TEXT_MAX]u8,
 	background_filename: string,
 	background_texture:  ^sdl.Texture,
 	background_missing:  bool,

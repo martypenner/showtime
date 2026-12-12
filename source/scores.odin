@@ -64,13 +64,9 @@ score_init :: proc() -> ^ScoreState {
 	for handle, index in gm.entities.score {
 		entity, ok := entity_get(handle)
 		ensure(ok)
-		if index == cast(int)Score_Board.Season {
-			entity.score.red = "1"
-			entity.score.blue = "1"
-		} else {
-			entity.score.red = "0"
-			entity.score.blue = "0"
-		}
+		digit := index == int(Score_Board.Season) ? "1" : "0"
+		entity.score.text = {}
+		for team in Score_Team do copy(entity.score.text[team][:], digit)
 	}
 	return state
 }
@@ -154,43 +150,29 @@ score_board_active :: proc() -> ^Entity {
 	return entity_must_get(gm.entities.score[score_board_selected()])
 }
 
-score_value_set :: proc(team: Score_Team, value: string) {
-	if gm.scores == nil do return
-	board := score_board_active()
-	switch team {
-	case .Red:
-		board.score.red = value
-	case .Blue:
-		board.score.blue = value
-	}
-	// Game and Final show the same scores.
-	if score_board_selected() < 2 {
-		ensure(len(gm.entities.score) >= 2)
-		for i in 0 ..< 2 {
-			mirror := entity_must_get(gm.entities.score[i])
-			mirror.score.red = board.score.red
-			mirror.score.blue = board.score.blue
-		}
+// Game and Final show the same scores.
+score_mirror :: proc(board: ^Entity) {
+	if score_board_selected() > int(Score_Board.Final) do return
+	ensure(len(gm.entities.score) > int(Score_Board.Final))
+	for mirror in Score_Board.Game ..= Score_Board.Final {
+		entity_must_get(gm.entities.score[int(mirror)]).score.text = board.score.text
 	}
 }
 
-score_value_get :: proc(state: ^ScoreState, team: Score_Team) -> string {
+score_value_get :: proc(state: ^ScoreState, team: Score_Team) -> cstring {
 	ensure(state != nil)
 	active := max(state.active, 0)
 	ensure(active < len(gm.entities.score))
 	board := entity_must_get(gm.entities.score[active])
-	switch team {
-	case .Red:
-		return board.score.red
-	case .Blue:
-		return board.score.blue
-	}
-	return "0"
+	return cstring(&board.score.text[team][0])
 }
 
 score_reset :: proc() {
-	score_value_set(.Red, "0")
-	score_value_set(.Blue, "0")
+	if gm.scores == nil do return
+	board := score_board_active()
+	board.score.text = {}
+	for team in Score_Team do copy(board.score.text[team][:], "0")
+	score_mirror(board)
 }
 
 score_controls_draw :: proc() {
@@ -220,13 +202,11 @@ score_controls_draw :: proc() {
 	}
 
 	board := score_board_active()
-	red := strings.clone_to_cstring(board.score.red, context.temp_allocator)
-	if imgui.InputText("Red score", red, uint(len(red))) {
-		score_value_set(.Red, board.score.red)
-	}
-	blue := strings.clone_to_cstring(board.score.blue, context.temp_allocator)
-	if imgui.InputText("Blue score", blue, uint(len(blue))) {
-		score_value_set(.Blue, board.score.blue)
+	for team in Score_Team {
+		label := fmt.ctprintf("%v score", team)
+		if imgui.InputText(label, cstring(&board.score.text[team][0]), SCORE_TEXT_MAX) {
+			score_mirror(board)
+		}
 	}
 
 	if imgui.Button("Reset scores") {score_reset()}
@@ -332,10 +312,7 @@ score_projection_draw :: proc() {
 		region_w := region.w * fit.w
 		region_h := region.h * fit.h
 
-		text := strings.clone_to_cstring(
-			fmt.tprintf("%d", score_value_get(state, team)),
-			context.temp_allocator,
-		)
+		text := score_value_get(state, team)
 
 		imgui.PushFontFloat(state.font, region_h / font_scale)
 		text_size := imgui.CalcTextSize(text)
@@ -350,7 +327,7 @@ score_projection_draw :: proc() {
 SCORE_FONT_FILENAME :: "assets/fonts/college.ttf"
 SCORE_FONT_SIZE :: f32(280)
 
-SCORE_MAX :: 999
+SCORE_TEXT_MAX :: 16
 
 Score_Team :: enum u8 {
 	Red,
