@@ -37,7 +37,6 @@ timers_start :: proc(index: int) {
 	if timer.timer.done do timer.timer.elapsed_s = 0
 	timer.timer.done = false
 	timer.timer.running = true
-	timer.cue.fired = Cue_Actions{}
 	timer.timer.start_tick = sdl.GetTicks()
 }
 
@@ -133,7 +132,7 @@ timers_update :: proc(dt: f32) {
 			if countdown_tick(&entity.timer.remaining_s, dt) {
 				entity.timer.done = true
 				entity.timer.flash_remaining_s = TIMER_BLINK_SECONDS
-				cue_dispatch(&entity.cue)
+				cue_run(..entity.cues)
 			}
 		}
 

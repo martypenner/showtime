@@ -239,72 +239,108 @@ music_browser_track_selected :: proc() -> Entity_Handle {
 }
 
 show_pre_show :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Music, .Lighting},
-		playlist          = entity_playlist_handle_for_name(.Kids_on_Bikes_80s_Explore),
-		music_volume      = 0.3,
-		fade_in_s         = gm.sound_settings.fade_in_time,
-		fade_out_s        = gm.sound_settings.fade_out_time,
-		look              = .House,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Music,
+			keys = {
+				{
+					0,
+					Music_Play {
+						playlist = .Kids_on_Bikes_80s_Explore,
+						volume = 0.3,
+						fade_in_s = gm.sound_settings.fade_in_time,
+						fade_out_s = gm.sound_settings.fade_out_time,
+					},
+				},
+			},
+		},
+		{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+	)
 }
 
 show_arena_pre_show :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Music, .Lighting},
-		playlist          = entity_playlist_handle_for_name(.Arena_Pre_show),
-		music_volume      = 0.2,
-		fade_in_s         = gm.sound_settings.fade_in_time,
-		fade_out_s        = gm.sound_settings.fade_out_time,
-		look              = .House,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Music,
+			keys = {
+				{
+					0,
+					Music_Play {
+						playlist = .Arena_Pre_show,
+						volume = 0.2,
+						fade_in_s = gm.sound_settings.fade_in_time,
+						fade_out_s = gm.sound_settings.fade_out_time,
+					},
+				},
+			},
+		},
+		{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+		{target = .Video, keys = {{0, string("01-intro")}}},
+	)
 }
 
 show_start :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Music},
-		playlist     = entity_playlist_handle_for_name(.Show_Starters),
-		music_volume = 0.7,
-		fade_in_s    = 0.5,
-		fade_out_s   = gm.sound_settings.fade_out_time,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+		{target = .Video, keys = {{0, string("11-welcome")}}},
+		{target = .Lighting_Fx, fx = .Blackout, keys = {{0, 0}, {2, 1}, {15, 1}, {16, 0}}},
+		{
+			target = .Lighting_Fx,
+			fx = .Pulsing,
+			keys = {{0, 0}, {15, 0}, {16, 1}, {30, 1}, {31, 0}},
+		},
+		{
+			target = .Lighting_Fx,
+			fx = .RainbowSting,
+			keys = {{0, 0}, {28, 0}, {30, 1}, {40, 1}, {42, 0}},
+		},
+		{target = .Music, keys = {{0, Music_Play{playlist = .Show_Starters, fade_out_s = 2}}}},
+		{target = .Music_Volume, keys = {{0, 0}, {0.5, 0.7}, {37, 0.7}, {39, 0.15}}},
+	)
 }
 
 show_post_show :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Music, .Lighting},
-		playlist          = entity_playlist_handle_for_name(.Kids_on_Bikes_80s_Explore),
-		music_volume      = 0.7,
-		fade_in_s         = gm.sound_settings.fade_in_time,
-		fade_out_s        = gm.sound_settings.fade_out_time,
-		look              = .House,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Music,
+			keys = {
+				{
+					0,
+					Music_Play {
+						playlist = .Kids_on_Bikes_80s_Explore,
+						volume = 0.7,
+						fade_in_s = gm.sound_settings.fade_in_time,
+						fade_out_s = gm.sound_settings.fade_out_time,
+					},
+				},
+			},
+		},
+		{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+	)
 }
 
 show_to_house :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Lighting},
-		look              = .House,
-		lighting_fx_reset = true,
-	}
 	if gm.sound_settings.use_house_music {
-		cue.actions += {.Music}
-		cue.playlist = entity_playlist_handle_for_name(.Kids_on_Bikes_80s_Explore)
-		cue.music_volume = 0.05
-		cue.fade_in_s = gm.sound_settings.fade_in_time
-		cue.fade_out_s = gm.sound_settings.fade_out_time
-		cue_dispatch(&cue)
+		cue_run(
+			{
+				target = .Music,
+				keys = {
+					{
+						0,
+						Music_Play {
+							playlist = .Kids_on_Bikes_80s_Explore,
+							volume = 0.05,
+							fade_in_s = gm.sound_settings.fade_in_time,
+							fade_out_s = gm.sound_settings.fade_out_time,
+						},
+					},
+				},
+			},
+		)
 	} else {
 		music_playbacks_fade_all(gm.sound_settings.fade_out_time)
-		cue_dispatch(&cue)
 	}
+	cue_run({target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}})
 }
 
 show_scene_ramp :: proc() {
@@ -318,9 +354,9 @@ show_scene_ramp :: proc() {
 		for &playback in gm.sound_settings.music_playbacks {
 			if playback.mixer_track == nil do continue
 			if &playback == primary {
-				music_playback_volume_set(
-					&playback,
-					{{0, primary_volume}, {0.5, 1}, {3.5, 1}, {4.5, 0}},
+				cue_run(
+					{target = .Music_Volume, keys = {{0, primary_volume}, {0.5, 1}}},
+					{target = .Music, keys = {{3.5, Music_Fade_Out{fade_s = 1}}}},
 				)
 			} else {
 				music_playback_stop(&playback)
@@ -333,13 +369,14 @@ show_scene_ramp :: proc() {
 }
 
 show_scene_fade :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Lighting, .Fade_Music, .Fade_Video},
-		fade_out_s        = 2,
-		look              = .SceneWithFullFade,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Lighting,
+			keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.SceneWithFullFade}},
+		},
+		{target = .Music, keys = {{0, Music_Fade_Out{fade_s = 2}}}},
+		{target = .Video, keys = {{0, Video_Fade_Out{fade_s = 2}}}},
+	)
 }
 
 show_drop_needle :: proc() {
@@ -355,7 +392,7 @@ show_drop_needle :: proc() {
 	new_playback := music_playback_start_playlist_track(playlist, track, 1, 0)
 	ensure(new_playback != nil)
 
-	lighting_fx_run(.Blackout, {{0, 1}, {5, 1}, {7, 0}})
+	cue_run({target = .Lighting_Fx, fx = .Blackout, keys = {{0, 1}, {5, 1}, {7, 0}}})
 }
 
 show_ave_maria :: proc() {
@@ -364,25 +401,39 @@ show_ave_maria :: proc() {
 			music_playback_stop(&playback)
 		}
 	} else {
-		cue := Entity_Cue {
-			actions      = {.Music},
-			playlist     = entity_playlist_handle_for_name(.Ave_Maria),
-			music_volume = 0.8,
-			fade_in_s    = gm.sound_settings.fade_in_time,
-			fade_out_s   = 0.3,
-		}
-		cue_dispatch(&cue)
+		cue_run(
+			{
+				target = .Music,
+				keys = {
+					{
+						0,
+						Music_Play {
+							playlist = .Ave_Maria,
+							volume = 0.8,
+							fade_in_s = gm.sound_settings.fade_in_time,
+							fade_out_s = 0.3,
+						},
+					},
+				},
+			},
+		)
 	}
 
 	fx := lighting_state(lighting_entity_ensure()).fx[.Blackout]
 	if fx.weight_current > 0 {
 		// Blackout is dark: fade it down.
-		lighting_fx_run(.Blackout, {{0, fx.weight_current}, {2, 0}})
+		cue_run({target = .Lighting_Fx, fx = .Blackout, keys = {{0, fx.weight_current}, {2, 0}}})
 		lighting_look_activate(.Scene)
 	} else {
 		// Full blackout right away, hold while the intro plays,
 		// then come partway back up over 4s.
-		lighting_fx_run(.Blackout, {{0, fx.weight_current}, {1, 1}, {17, 1}, {21, 0.7}})
+		cue_run(
+			{
+				target = .Lighting_Fx,
+				fx = .Blackout,
+				keys = {{0, fx.weight_current}, {1, 1}, {17, 1}, {21, 0.7}},
+			},
+		)
 		lighting_look_activate(.Scene)
 	}
 }
@@ -395,21 +446,34 @@ game_innuendo :: proc() {
 	if playlist_is_current(.Sex_With_Me) {
 		music_playbacks_fade_all(2)
 	} else {
-		cue := Entity_Cue {
-			actions      = {.Music},
-			playlist     = entity_playlist_handle_for_name(.Sex_With_Me),
-			music_volume = 0.6,
-			fade_in_s    = gm.sound_settings.fade_in_time,
-			fade_out_s   = gm.sound_settings.fade_out_time,
-		}
-		cue_dispatch(&cue)
+		cue_run(
+			{
+				target = .Music,
+				keys = {
+					{
+						0,
+						Music_Play {
+							playlist = .Sex_With_Me,
+							volume = 0.6,
+							fade_in_s = gm.sound_settings.fade_in_time,
+							fade_out_s = gm.sound_settings.fade_out_time,
+						},
+					},
+				},
+			},
+		)
 	}
 
 	// Toggle: head for the opposite of wherever the last envelope
 	// was going, starting from the current weight.
-	fx := lighting_state(lighting_entity_ensure()).fx[.Innuendo]
-	target_prev := fx.key_count > 0 ? fx.keys[fx.key_count - 1].value : 0
-	lighting_fx_run(.Innuendo, {{0, fx.weight_current}, {2, 1 - target_prev}})
+	weight := lighting_state(lighting_entity_ensure()).fx[.Innuendo].weight_current
+	cue_run(
+		{
+			target = .Lighting_Fx,
+			fx = .Innuendo,
+			keys = {{0, weight}, {2, 1 - lighting_fx_target(.Innuendo)}},
+		},
+	)
 }
 
 game_oscar_moment :: proc() {
@@ -433,21 +497,10 @@ game_oscar_moment :: proc() {
 		track := playlist_pick_random_track(playlist)
 		ensure(track != ENTITY_HANDLE_NIL, "Couldn't pick track for Oscar_Moment")
 
-		new_playback := music_playback_start_playlist_track(
-			playlist,
-			track,
-			0.3,
-			gm.sound_settings.fade_in_time,
-		)
+		new_playback := music_playback_start_playlist_track(playlist, track, 0, 0)
 		ensure(new_playback != nil, "Couldn't start Oscar_Moment playback")
-		music_playback_volume_set(
-			new_playback,
-			{
-				{0, 0},
-				{gm.sound_settings.fade_in_time, 0.3},
-				{gm.sound_settings.fade_in_time + 20, 0.5},
-			},
-		)
+		fade_in_s := gm.sound_settings.fade_in_time
+		cue_run({target = .Music_Volume, keys = {{0, 0}, {fade_in_s, 0.3}, {fade_in_s + 20, 0.5}}})
 
 		lighting_look_activate(.CenterFocus)
 	}
@@ -476,14 +529,9 @@ game_sounds_like_a_song :: proc() {
 		track := playlist_pick_random_track(playlist)
 		ensure(track != ENTITY_HANDLE_NIL, "Couldn't pick track for Sounds_Like_a_Song")
 
-		new_playback := music_playback_start_playlist_track(
-			playlist,
-			track,
-			0.6,
-			gm.sound_settings.fade_in_time,
-		)
+		new_playback := music_playback_start_playlist_track(playlist, track, 0, 0)
 		ensure(new_playback != nil, "Couldn't start Sounds_Like_a_Song playback")
-		music_playback_volume_set(new_playback, {{0, 0}, {gm.sound_settings.fade_in_time, 0.5}})
+		cue_run({target = .Music_Volume, keys = {{0, 0}, {gm.sound_settings.fade_in_time, 0.5}}})
 		gm.game_mode.sounds_like_a_song_playlist = playlist
 	}
 }
@@ -494,13 +542,10 @@ game_challenge :: proc() {
 }
 
 game_final_showdown :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound, .Lighting},
-		sound        = ._810166_Long_Brass_Stab,
-		sound_volume = 1,
-		look         = .FinalShowdown,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{target = .Sound, keys = {{0, Sound_Play{name = ._810166_Long_Brass_Stab, volume = 1}}}},
+		{target = .Lighting, keys = {{0, LightingLook.FinalShowdown}}},
+	)
 }
 
 game_irish_drinking_song :: proc() {
@@ -514,255 +559,216 @@ game_irish_drinking_song :: proc() {
 	playback.playlist_successor_started = true
 
 
-	cue := Entity_Cue {
-		actions           = {.Lighting},
-		look              = .Scene,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.Scene}}})
 }
 
 lighting_house :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Lighting},
-		look              = .House,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}})
 }
 
 lighting_scene :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Lighting},
-		look              = .Scene,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.Scene}}})
 }
 
 lighting_scene_fade :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Lighting, .Fade_Video},
-		fade_out_s        = 2,
-		look              = .SceneWithFullFade,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Lighting,
+			keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.SceneWithFullFade}},
+		},
+		{target = .Video, keys = {{0, Video_Fade_Out{fade_s = 2}}}},
+	)
 }
 
 lighting_fade_to_black :: proc() {
 	lighting_fx_deactivate_all()
-	lighting_fx_run(
-		.Blackout,
-		{{0, lighting_state(lighting_entity_ensure()).fx[.Blackout].weight_current}, {2, 1}},
+	blackout := lighting_state(lighting_entity_ensure()).fx[.Blackout].weight_current
+	cue_run(
+		{target = .Lighting_Fx, fx = .Blackout, keys = {{0, blackout}, {2, 1}}},
+		{target = .Video, keys = {{0, Video_Fade_Out{fade_s = 2}}}},
 	)
-	fade := Entity_Cue {
-		actions    = {.Fade_Video},
-		fade_out_s = 2,
-	}
-	cue_dispatch(&fade)
 }
 
 lighting_cut_to_black :: proc() {
 	lighting_fx_deactivate_all()
-	lighting_fx_run(.Blackout, {{0, 1}})
+	cue_run({target = .Lighting_Fx, fx = .Blackout, keys = {{0, 1}}})
 	video_page_clear()
 }
 
 lighting_center_focus :: proc() {
-	cue := Entity_Cue {
-		actions           = {.Lighting},
-		look              = .CenterFocus,
-		lighting_fx_reset = true,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.CenterFocus}}})
 }
 
 lighting_innuendo_toggle :: proc() {
 	// Toggle: head for the opposite of wherever the last envelope
 	// was going, starting from the current weight.
-	fx := lighting_state(lighting_entity_ensure()).fx[.Innuendo]
-	target_prev := fx.key_count > 0 ? fx.keys[fx.key_count - 1].value : 0
-	lighting_fx_run(.Innuendo, {{0, fx.weight_current}, {2, 1 - target_prev}})
+	weight := lighting_state(lighting_entity_ensure()).fx[.Innuendo].weight_current
+	cue_run(
+		{
+			target = .Lighting_Fx,
+			fx = .Innuendo,
+			keys = {{0, weight}, {2, 1 - lighting_fx_target(.Innuendo)}},
+		},
+	)
 	lighting_look_activate(.Scene)
 }
 
 lighting_rainbow_sting_toggle :: proc() {
 	// Toggle: head for the opposite of wherever the last envelope
 	// was going, starting from the current weight.
-	fx := lighting_state(lighting_entity_ensure()).fx[.RainbowSting]
-	target_prev := fx.key_count > 0 ? fx.keys[fx.key_count - 1].value : 0
-	lighting_fx_run(.RainbowSting, {{0, fx.weight_current}, {2, 1 - target_prev}})
+	weight := lighting_state(lighting_entity_ensure()).fx[.RainbowSting].weight_current
+	cue_run(
+		{
+			target = .Lighting_Fx,
+			fx = .RainbowSting,
+			keys = {{0, weight}, {2, 1 - lighting_fx_target(.RainbowSting)}},
+		},
+	)
 }
 
 lighting_pulsing_toggle :: proc() {
 	// Toggle: head for the opposite of wherever the last envelope
 	// was going, starting from the current weight.
-	fx := lighting_state(lighting_entity_ensure()).fx[.Pulsing]
-	target_prev := fx.key_count > 0 ? fx.keys[fx.key_count - 1].value : 0
-	lighting_fx_run(.Pulsing, {{0, fx.weight_current}, {2, 1 - target_prev}})
+	weight := lighting_state(lighting_entity_ensure()).fx[.Pulsing].weight_current
+	cue_run(
+		{
+			target = .Lighting_Fx,
+			fx = .Pulsing,
+			keys = {{0, weight}, {2, 1 - lighting_fx_target(.Pulsing)}},
+		},
+	)
 }
 
 sound_play_break_glass :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Glass_Breaking_Sound_Effect_HD_Glass_Shattering_Sound_Effect_TcnufvBffcY,
-		sound_volume = 0.9,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Sound,
+			keys = {
+				{
+					0,
+					Sound_Play {
+						name = .Glass_Breaking_Sound_Effect_HD_Glass_Shattering_Sound_Effect_TcnufvBffcY,
+						volume = 0.9,
+					},
+				},
+			},
+		},
+	)
 }
 
 sound_play_gunshot :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Single_Gunshot_54_40780,
-		sound_volume = 0.7,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{target = .Sound, keys = {{0, Sound_Play{name = .Single_Gunshot_54_40780, volume = 0.7}}}},
+	)
 }
 
 sound_play_scream_lady :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Woman_Screaming_Sfx_Screaming_Sound_Effect_320169,
-		sound_volume = 0.7,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Sound,
+			keys = {
+				{
+					0,
+					Sound_Play {
+						name = .Woman_Screaming_Sfx_Screaming_Sound_Effect_320169,
+						volume = 0.7,
+					},
+				},
+			},
+		},
+	)
 }
 
 sound_play_fireworks :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Fireworks_13_419033,
-		sound_volume = 0.4,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Fireworks_13_419033, volume = 0.4}}}})
 }
 
 sound_play_train_horn :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Train_Horn_337875,
-		sound_volume = 0.9,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Train_Horn_337875, volume = 0.9}}}})
 }
 
 sound_play_tick_tick_ding :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Ticktickding,
-		sound_volume = 1.0,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Ticktickding, volume = 1.0}}}})
 }
 
 sound_play_ding :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Ding_126626,
-		sound_volume = 1.1,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Ding_126626, volume = 1.1}}}})
 }
 
 sound_play_lightning :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Lightning_237994,
-		sound_volume = 0.8,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Lightning_237994, volume = 0.8}}}})
 }
 
 sound_play_rain :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Calming_Rain_257596,
-		sound_volume = 0.3,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Calming_Rain_257596, volume = 0.3}}}})
 }
 
 sound_play_meow :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Cat_Meow,
-		sound_volume = 0.7,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Cat_Meow, volume = 0.7}}}})
 }
 
 sound_play_yeeeaaahhh :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Yeeeeaaaaaaaahh,
-		sound_volume = 1,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Yeeeeaaaaaaaahh, volume = 1}}}})
 }
 
 sound_play_buzzer :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = ._244932_Kwahmah_02_Short_Buzzer,
-		sound_volume = 0.4,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Sound,
+			keys = {{0, Sound_Play{name = ._244932_Kwahmah_02_Short_Buzzer, volume = 0.4}}},
+		},
+	)
 }
 
 sound_play_whistle :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = ._495367_Kirkpatricklive_Coach_Whistle_35_Long,
-		sound_volume = 0.5,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Sound,
+			keys = {
+				{
+					0,
+					Sound_Play {
+						name = ._495367_Kirkpatricklive_Coach_Whistle_35_Long,
+						volume = 0.5,
+					},
+				},
+			},
+		},
+	)
 }
 
 sound_play_rimshot :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = ._276687_Comedy_Rimshot,
-		sound_volume = 1.2,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{target = .Sound, keys = {{0, Sound_Play{name = ._276687_Comedy_Rimshot, volume = 1.2}}}},
+	)
 }
 
 sound_play_orchestral_hits :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Double_Orchestral_Hits_C,
-		sound_volume = 1.0,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Sound,
+			keys = {{0, Sound_Play{name = .Double_Orchestral_Hits_C, volume = 1.0}}},
+		},
+	)
 }
 
 sound_play_game_show_sting :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = ._502152_Game_Show_Brass_Intro_Sting,
-		sound_volume = 0.4,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{
+			target = .Sound,
+			keys = {{0, Sound_Play{name = ._502152_Game_Show_Brass_Intro_Sting, volume = 0.4}}},
+		},
+	)
 }
 
 sound_play_dun_dun_dun :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = .Dun_Dun_Dun,
-		sound_volume = 1.0,
-	}
-	cue_dispatch(&cue)
+	cue_run({target = .Sound, keys = {{0, Sound_Play{name = .Dun_Dun_Dun, volume = 1.0}}}})
 }
 
 sound_play_brass_stab :: proc() {
-	cue := Entity_Cue {
-		actions      = {.Sound},
-		sound        = ._810166_Long_Brass_Stab,
-		sound_volume = 1.0,
-	}
-	cue_dispatch(&cue)
+	cue_run(
+		{target = .Sound, keys = {{0, Sound_Play{name = ._810166_Long_Brass_Stab, volume = 1.0}}}},
+	)
 }
 
 hotkeys_handle_key :: proc(key: sdl.Keycode) {
@@ -1034,10 +1040,8 @@ controls_draw :: proc() {
 				{
 					fx := lighting_state(lighting_entity_ensure()).fx[.Innuendo]
 					text := "Innuendo"
-					target_prev: f32
 					if fx.weight_current > 0 {
 						text = "Cancel Innuendo"
-						target_prev = fx.keys[fx.key_count - 1].value
 					}
 					if controls_button(
 						strings.clone_to_cstring(
@@ -1054,10 +1058,8 @@ controls_draw :: proc() {
 				{
 					fx := lighting_state(lighting_entity_ensure()).fx[.RainbowSting]
 					text := " Rainbow sting"
-					target_prev: f32
 					if fx.weight_current > 0 {
 						text = "    Cancel\n rainbow sting"
-						target_prev = fx.keys[fx.key_count - 1].value
 					}
 					if controls_button(
 						strings.clone_to_cstring(
@@ -1075,10 +1077,8 @@ controls_draw :: proc() {
 				{
 					fx := lighting_state(lighting_entity_ensure()).fx[.Pulsing]
 					text := "Pulsing"
-					target_prev: f32
 					if fx.weight_current > 0 {
 						text = "Cancel Pulsing"
-						target_prev = fx.keys[fx.key_count - 1].value
 					}
 					if controls_button(
 						strings.clone_to_cstring(
@@ -1468,76 +1468,123 @@ Controls_Mode :: enum u8 {
 // repeated key press cannot skip a step.
 SHOW_STEP_LOCKOUT_MS :: 1500
 
-Show_Group :: enum u8 {
-	Pre_Show,
-	Opening,
-	Innuendo,
-	Oscar_Moment,
-	Sounds_Like_A_Song,
-	Challenge,
-	Final_Showdown,
-	Irish_Drinking_Song,
-	Closing,
-}
-
-show_group_labels := [Show_Group]cstring {
-	.Pre_Show            = "Pre-show",
-	.Opening             = "Opening",
-	.Innuendo            = "Innuendo",
-	.Oscar_Moment        = "Oscar Moment",
-	.Sounds_Like_A_Song  = "Sounds Like a Song",
-	.Challenge           = "Challenge",
-	.Final_Showdown      = "Final Showdown",
-	.Irish_Drinking_Song = "Irish Drinking Song",
-	.Closing             = "Closing",
-}
-
-// In show order; Next and Previous walk this enum across groups.
-Show_Step :: enum u8 {
+Show_Cue :: enum u8 {
 	Pre_Show_Music,
-	Opening_Show_Start,
-	Opening_Scene,
-	Innuendo_Start,
-	Innuendo_End,
-	Oscar_Moment_Start,
-	Oscar_Moment_Drop_Needle,
-	Oscar_Moment_Scene_Fade,
-	Sounds_Like_A_Song_Start,
-	Sounds_Like_A_Song_Stop,
-	Challenge_Start,
-	Challenge_Scene,
-	Final_Showdown_Start,
-	Final_Showdown_Rimshot,
-	Final_Showdown_Scene_Fade,
-	Irish_Drinking_Song_Start,
-	Irish_Drinking_Song_Fade_Out,
-	Closing_To_House,
-	Closing_Post_Show,
+	Host_Intro,
+	Player_Intro,
+	Captains_Corner,
+	Season_Score_Recap,
+	Warm_Up,
+	Sponsor,
+	Red_Team_1,
+	Red_Team_2,
+	Red_Team_3,
+	Red_Team_4,
+	Red_Team_5,
+	Blue_Team_1,
+	Blue_Team_2,
+	Blue_Team_3,
+	Blue_Team_4,
+	Blue_Team_5,
+	Vote_Bonus,
+	Vote,
+	Head_to_Head_1,
+	Head_to_Head_1_Title_Card,
+	Head_to_Head_2,
+	Penalty,
+	Challenge,
+	Challenge_Title_Card_1,
+	Challenge_Title_Card_2,
+	Score_Update,
+	Final_Score,
+	Envelopes_of_Nonsense_1,
+	Envelopes_of_Nonsense_2,
+	Intermission,
+	Showdown,
+	Final_Showdown,
+	Team_Wins,
+	Improv_Returns,
+	Thank_You,
+	Post_Show,
+	End_Show,
+	Drop_Needle,
+	Start_Scene,
 }
 
-show_steps := [Show_Step]struct {
-	group: Show_Group,
+Show_Step :: struct {
+	group: cstring,
 	label: cstring,
-} {
-	.Pre_Show_Music               = {.Pre_Show, "House music"},
-	.Opening_Show_Start           = {.Opening, "Show start"},
-	.Opening_Scene                = {.Opening, "Scene"},
-	.Innuendo_Start               = {.Innuendo, "Start"},
-	.Innuendo_End                 = {.Innuendo, "End"},
-	.Oscar_Moment_Start           = {.Oscar_Moment, "Start"},
-	.Oscar_Moment_Drop_Needle     = {.Oscar_Moment, "Drop needle"},
-	.Oscar_Moment_Scene_Fade      = {.Oscar_Moment, "Scene fade"},
-	.Sounds_Like_A_Song_Start     = {.Sounds_Like_A_Song, "Start"},
-	.Sounds_Like_A_Song_Stop      = {.Sounds_Like_A_Song, "Stop"},
-	.Challenge_Start              = {.Challenge, "Start"},
-	.Challenge_Scene              = {.Challenge, "Scene"},
-	.Final_Showdown_Start         = {.Final_Showdown, "Start"},
-	.Final_Showdown_Rimshot       = {.Final_Showdown, "Rimshot"},
-	.Final_Showdown_Scene_Fade    = {.Final_Showdown, "Scene fade"},
-	.Irish_Drinking_Song_Start    = {.Irish_Drinking_Song, "Start"},
-	.Irish_Drinking_Song_Fade_Out = {.Irish_Drinking_Song, "Fade out"},
-	.Closing_To_House             = {.Closing, "To house"},
-	.Closing_Post_Show            = {.Closing, "Post-show"},
+	cue:   Show_Cue,
+}
+
+show_run := [?]Show_Step {
+	{"Doors open", "House music", .Pre_Show_Music},
+	{"Opening", "Host intro", .Host_Intro},
+	{"Opening", "Player intro", .Player_Intro},
+	{"Opening", "Captain's corner", .Captains_Corner},
+	{"Opening", "Season score recap", .Season_Score_Recap},
+	{"Opening", "Warm up", .Warm_Up},
+	{"Opening", "Sponsor", .Sponsor},
+	{"Red game 1", "Slide", .Red_Team_1},
+	{"Red game 1", "Start scene", .Start_Scene},
+	{"Red game 1", "Drop needle", .Drop_Needle},
+	{"Blue game 1", "Slide", .Blue_Team_1},
+	{"Blue game 1", "Start scene", .Start_Scene},
+	{"Blue game 1", "Drop needle", .Drop_Needle},
+	{"Vote", "Vote for bonus", .Vote_Bonus},
+	{"Head to head", "Sting", .Head_to_Head_1},
+	{"Head to head", "Sponsor", .Sponsor},
+	{"Head to head", "Title card", .Head_to_Head_1_Title_Card},
+	{"Head to head", "Vote", .Vote},
+	{"Red game 2", "Slide", .Red_Team_2},
+	{"Red game 2", "Start scene", .Start_Scene},
+	{"Red game 2", "Drop needle", .Drop_Needle},
+	{"Blue game 2", "Slide", .Blue_Team_2},
+	{"Blue game 2", "Start scene", .Start_Scene},
+	{"Blue game 2", "Drop needle", .Drop_Needle},
+	{"Penalty", "Penalty", .Penalty},
+	{"Red game 3", "Slide", .Red_Team_3},
+	{"Red game 3", "Start scene", .Start_Scene},
+	{"Red game 3", "Drop needle", .Drop_Needle},
+	{"Blue game 3", "Slide", .Blue_Team_3},
+	{"Blue game 3", "Start scene", .Start_Scene},
+	{"Blue game 3", "Drop needle", .Drop_Needle},
+	{"Challenge 1", "Sting", .Challenge},
+	{"Challenge 1", "Title card", .Challenge_Title_Card_1},
+	{"Challenge 1", "Start", .Start_Scene},
+	{"Challenge 1", "Drop needle", .Drop_Needle},
+	{"Challenge 1", "Score update", .Score_Update},
+	{"Post-challenge", "Envelopes", .Envelopes_of_Nonsense_1},
+	{"Intermission", "Slide", .Intermission},
+	{"Return to show", "Envelopes", .Envelopes_of_Nonsense_2},
+	{"Blue game 4", "Slide", .Blue_Team_4},
+	{"Blue game 4", "Start scene", .Start_Scene},
+	{"Blue game 4", "Drop needle", .Drop_Needle},
+	{"Red game 4", "Slide", .Red_Team_4},
+	{"Red game 4", "Start scene", .Start_Scene},
+	{"Red game 4", "Drop needle", .Drop_Needle},
+	{"Captain's showdown", "Slide", .Showdown},
+	{"Captain's showdown", "Sponsor", .Sponsor},
+	{"Captain's showdown", "Vote", .Vote},
+	{"Blue game 5", "Slide", .Blue_Team_5},
+	{"Blue game 5", "Start scene", .Start_Scene},
+	{"Blue game 5", "Drop needle", .Drop_Needle},
+	{"Red game 5", "Slide", .Red_Team_5},
+	{"Red game 5", "Start scene", .Start_Scene},
+	{"Red game 5", "Drop needle", .Drop_Needle},
+	{"Challenge 2", "Sting", .Challenge},
+	{"Challenge 2", "Title card", .Challenge_Title_Card_2},
+	{"Challenge 2", "Score update", .Score_Update},
+	{"Final Showdown", "Sting", .Final_Showdown},
+	{"Final Showdown", "Start", .Start_Scene},
+	{"Final Showdown", "Drop needle", .Drop_Needle},
+	{"Final Showdown", "Final score", .Final_Score},
+	{"Winner", "Slide", .Team_Wins},
+	{"Winner", "Season score", .Season_Score_Recap},
+	{"Winner", "Improv returns", .Improv_Returns},
+	{"Winner", "Thank you", .Thank_You},
+	{"Closing", "House music", .Post_Show},
+	{"Closing", "Pack up", .End_Show},
 }
 
 // Show mode handles Space and the arrow keys itself; ImGui keyboard nav would
@@ -1547,10 +1594,7 @@ music_volume_slider_draw :: proc(label: cstring, width: f32) {
 	music_vol := sound_music_current_volume() * 100
 	if imgui.SliderFloat(label, &music_vol, 0, 100, "%.1f%%", imgui.SliderFlags_AlwaysClamp) {
 		gm.sound_settings.music_volume = music_vol / 100
-		primary, primary_ok := music_primary_playback()
-		if primary_ok && primary.mixer_track != nil {
-			music_playback_volume_set(primary, {{0, gm.sound_settings.music_volume}})
-		}
+		cue_run({target = .Music_Volume, keys = {{0, gm.sound_settings.music_volume}}})
 		settings_save()
 	}
 	imgui.PopItemWidth()
@@ -1603,45 +1647,76 @@ show_step_locked :: proc() -> bool {
 	return state.fired && gm.frame.last_time - state.fired_at_ms < SHOW_STEP_LOCKOUT_MS
 }
 
-show_step_fire :: proc(step: Show_Step) {
+show_step_fire :: proc(index: int) {
 	if show_step_locked() do return
+	ensure(index >= 0 && index < len(show_run))
 	state := &gm.show_mode
-	state.step = step
+	state.step = index
 	state.fired = true
 	state.fired_at_ms = gm.frame.last_time
 	state.scroll_pending = true
-	switch step {
-	case .Pre_Show_Music:
-		show_pre_show()
-	case .Opening_Show_Start:
-		show_start()
-	case .Opening_Scene:
+
+	#partial switch show_run[index].cue {
+	case .Start_Scene:
 		show_scene_ramp()
-	case .Innuendo_Start, .Innuendo_End:
-		game_innuendo()
-	case .Oscar_Moment_Start:
-		game_oscar_moment()
-	case .Oscar_Moment_Drop_Needle:
+	case .Drop_Needle:
+		lighting_fx_deactivate_all()
 		show_drop_needle()
-	case .Oscar_Moment_Scene_Fade, .Final_Showdown_Scene_Fade:
-		show_scene_fade()
-	case .Sounds_Like_A_Song_Start, .Sounds_Like_A_Song_Stop:
-		game_sounds_like_a_song()
-	case .Challenge_Start:
-		game_challenge()
-	case .Challenge_Scene:
-		lighting_scene()
-	case .Final_Showdown_Start:
-		game_final_showdown()
-	case .Final_Showdown_Rimshot:
-		sound_play_rimshot()
-	case .Irish_Drinking_Song_Start:
-		game_irish_drinking_song()
-	case .Irish_Drinking_Song_Fade_Out:
-		music_fade_out()
-	case .Closing_To_House:
-		show_to_house()
-	case .Closing_Post_Show:
+		cue_run({target = .Music_Volume, keys = {{0, 1}, {6, 1}}})
+		cue_run(
+			{
+				target = .Music,
+				keys = {
+					{
+						63,
+						Music_Play {
+							playlist = .Kids_on_Bikes_80s_Explore,
+							volume = gm.sound_settings.music_volume,
+							fade_in_s = gm.sound_settings.fade_in_time,
+							fade_out_s = gm.sound_settings.fade_out_time,
+						},
+					},
+				},
+			},
+			{target = .Lighting, keys = {{0, LightingLook.Scene}, {63, LightingLook.House}}},
+		)
+	case .Pre_Show_Music:
+		show_arena_pre_show()
+	case .Host_Intro:
+		show_start()
+	case .Player_Intro:
+		cue_run(
+			{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+			{target = .Video, keys = {{0, string("13-meet-players")}}},
+		)
+	case .Captains_Corner:
+		cue_run(
+			{
+				target = .Music,
+				keys = {
+					{
+						0,
+						Music_Play {
+							playlist = .Kids_on_Bikes_80s_Explore,
+							volume = 0.07,
+							fade_in_s = gm.sound_settings.fade_in_time,
+							fade_out_s = gm.sound_settings.fade_out_time,
+						},
+					},
+				},
+			},
+			{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+			{target = .Video, keys = {{0, string("14-flipoff")}}},
+		)
+	case .Season_Score_Recap:
+		cue_run({target = .Score, keys = {{0, Score_Board.Season}}})
+	case .Warm_Up:
+		cue_run({target = .Video, keys = {{0, string("16-the-opener")}}})
+	case .Sponsor:
+		cue_run({target = .Video, keys = {{0, string("17-sponsor")}}})
+	case .Red_Team_1:
+		cue_run({target = .Video, keys = {{0, string("18-red-game-1")}}})
+	case .Post_Show:
 		show_post_show()
 	}
 }
@@ -1649,16 +1724,16 @@ show_step_fire :: proc(step: Show_Step) {
 show_step_next :: proc() {
 	state := &gm.show_mode
 	if !state.fired {
-		show_step_fire(min(Show_Step))
-	} else if state.step != max(Show_Step) {
-		show_step_fire(Show_Step(int(state.step) + 1))
+		show_step_fire(0)
+	} else if state.step < len(show_run) - 1 {
+		show_step_fire(state.step + 1)
 	}
 }
 
 show_step_previous :: proc() {
 	state := &gm.show_mode
-	if state.fired && state.step != min(Show_Step) {
-		show_step_fire(Show_Step(int(state.step) - 1))
+	if state.fired && state.step > 0 {
+		show_step_fire(state.step - 1)
 	}
 }
 
@@ -1683,17 +1758,17 @@ show_draw :: proc() {
 		},
 	)
 
-	has_next := !state.fired || state.step != max(Show_Step)
-	next := state.fired && has_next ? Show_Step(int(state.step) + 1) : min(Show_Step)
-	has_previous := state.fired && state.step != min(Show_Step)
+	has_next := !state.fired || state.step < len(show_run) - 1
+	next := state.fired ? state.step + 1 : 0
+	has_previous := state.fired && state.step > 0
 	locked := show_step_locked()
 	text_dim := imgui.Vec4{0.55, 0.55, 0.55, 1}
 	blue := button_styles[.Game]
 
 	imgui.PushFontFloat(nil, 30)
 	if state.fired {
-		step := show_steps[state.step]
-		imgui.Text("NOW   %s:  %s", show_group_labels[step.group], step.label)
+		step := show_run[state.step]
+		imgui.Text("NOW   %s:  %s", step.group, step.label)
 	} else {
 		imgui.TextColored(text_dim, "NOW   Not started")
 	}
@@ -1708,8 +1783,8 @@ show_draw :: proc() {
 	controls_mode_button(toggle_label, .Full)
 	imgui.PushFontFloat(nil, 20)
 	if has_next {
-		step := show_steps[next]
-		imgui.TextColored(text_dim, "UP NEXT   %s:  %s", show_group_labels[step.group], step.label)
+		step := show_run[next]
+		imgui.TextColored(text_dim, "UP NEXT   %s:  %s", step.group, step.label)
 	} else {
 		imgui.TextColored(text_dim, "UP NEXT   End of show")
 	}
@@ -1735,13 +1810,16 @@ show_draw :: proc() {
 	label_width := imgui.GetFontSize() * 13
 	connector_width := imgui.GetFontSize() * 1.5
 	imgui.PushStyleVar(.FrameRounding, pill_height * 0.5)
-	for group in Show_Group {
-		current_group := state.fired && show_steps[state.step].group == group
+	for row_start := 0; row_start < len(show_run); {
+		group := show_run[row_start].group
+		row_end := row_start + 1
+		for row_end < len(show_run) && show_run[row_end].group == group do row_end += 1
+		current_group := state.fired && state.step >= row_start && state.step < row_end
 		if current_group && state.scroll_pending {
 			imgui.SetScrollHereY(0.3)
 			state.scroll_pending = false
 		}
-		imgui.PushIDInt(i32(group))
+		imgui.PushIDInt(i32(row_start))
 		imgui.PushStyleColorImVec4(
 			.ChildBg,
 			current_group ? imgui.Vec4{0.14, 0.18, 0.28, 1} : imgui.Vec4{0, 0, 0, 0},
@@ -1758,17 +1836,15 @@ show_draw :: proc() {
 		}
 		imgui.AlignTextToFramePadding()
 		if current_group {
-			imgui.TextUnformatted(show_group_labels[group])
+			imgui.TextUnformatted(group)
 		} else {
-			imgui.TextColored(text_dim, show_group_labels[group])
+			imgui.TextColored(text_dim, group)
 		}
 
-		first := true
-		for step in Show_Step {
-			if show_steps[step].group != group do continue
-			label := show_steps[step].label
+		for step in row_start ..< row_end {
+			label := show_run[step].label
 			width := imgui.CalcTextSize(label).x + style.FramePadding.x * 4
-			if first {
+			if step == row_start {
 				imgui.SameLine(label_width)
 			} else {
 				imgui.SameLine(0, 0)
@@ -1789,8 +1865,6 @@ show_draw :: proc() {
 					imgui.SameLine(0, 0)
 				}
 			}
-			first = false
-
 			done := state.fired && step < state.step
 			current := state.fired && step == state.step
 			upcoming := has_next && step == next
@@ -1828,6 +1902,7 @@ show_draw :: proc() {
 		imgui.EndChild()
 		imgui.PopStyleColor()
 		imgui.PopID()
+		row_start = row_end
 	}
 	imgui.PopStyleVar()
 	imgui.EndChild()
@@ -1844,12 +1919,8 @@ show_draw :: proc() {
 
 	next_label: cstring = "End of show"
 	if has_next {
-		step := show_steps[next]
-		next_label = fmt.ctprintf(
-			"NEXT:  %s  -  %s   >",
-			show_group_labels[step.group],
-			step.label,
-		)
+		step := show_run[next]
+		next_label = fmt.ctprintf("NEXT:  %s  -  %s   >", step.group, step.label)
 	}
 	imgui.BeginDisabled(!has_next || locked)
 	imgui.PushStyleColorImVec4(.Button, {0.18, 0.4, 0.85, 1})

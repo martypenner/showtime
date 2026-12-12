@@ -81,8 +81,9 @@ GameMemory :: struct {
 		sounds_like_a_song_playlist: Entity_Handle,
 	},
 	controls_mode:         Controls_Mode,
+	cues_running:          [dynamic]Cue_Running,
 	show_mode:             struct {
-		step:           Show_Step,
+		step:           int,
 		fired:          bool,
 		fired_at_ms:    u64,
 		scroll_pending: bool,

@@ -11,7 +11,8 @@ Entity :: struct {
 	label:                string,
 	fade:                 Entity_Fade,
 	timer:                Entity_Timer,
-	cue:                  Entity_Cue,
+	// Run when a timer finishes.
+	cues:                 []Cue,
 	mark:                 Entity_Mark,
 	track:                Entity_Track,
 	video:                Entity_Video,
@@ -59,23 +60,6 @@ Entity_Timer :: struct {
 	done:              bool,
 	flash_remaining_s: f32,
 	start_tick:        u64,
-}
-
-Entity_Cue :: struct {
-	actions:           Cue_Actions,
-	fired:             Cue_Actions,
-	sound:             SoundEffectName,
-	sound_volume:      f32,
-	playlist:          Entity_Handle,
-	music_volume:      f32,
-	fade_in_s:         f32,
-	fade_out_s:        f32,
-	look:              LightingLook,
-	lighting_fx_reset: bool,
-	video_page:        string,
-	scoreboard:        Score_Board,
-	timer_label:       string,
-	timer_s:           f32,
 }
 
 Entity_Mark :: struct {
@@ -365,6 +349,7 @@ entities_frame_update :: proc(dt: f32) {
 	ensure(gm != nil)
 	clear(&gm.entities.draw_records)
 
+	cues_running_update(dt)
 	sound_section_update(dt)
 	for handle in gm.entities.sound do entity_record_emit(.Controls, handle)
 

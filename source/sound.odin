@@ -722,7 +722,7 @@ music_volume_adjust :: proc(delta: f32) {
 		music_playback_volume_at(primary, mixer.GetTrackPlaybackPosition(primary.mixer_track)) *
 		track_volume_multiplier(generated_track.active_rms)
 	gm.sound_settings.music_volume = math.clamp(current + delta, 0, 1)
-	music_playback_volume_set(primary, {{0, gm.sound_settings.music_volume}})
+	cue_run({target = .Music_Volume, keys = {{0, gm.sound_settings.music_volume}}})
 }
 
 music_current_label :: proc() -> string {

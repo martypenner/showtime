@@ -70,9 +70,9 @@ game_memory_arena_owns_memory_and_returns_backing_allocations :: proc(t: ^testin
 
 	scratch := make(map[LightingFxKind]LightingFx)
 	scratch[.Blackout] = LightingFx {
-		key_count = 1,
+		weight_current = 1,
 	}
-	testing.expect_value(t, scratch[.Blackout].key_count, u8(1))
+	testing.expect_value(t, scratch[.Blackout].weight_current, f32(1))
 	testing.expect(t, len(tracking_allocator.allocation_map) > 0)
 }
 

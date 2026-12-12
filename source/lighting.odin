@@ -25,9 +25,6 @@ LightingFxKind :: enum {
 }
 
 LightingFx :: struct {
-	keys:           [ENVELOPE_KEYS_MAX]Envelope_Point,
-	key_count:      u8,
-	elapsed:        f32,
 	weight_current: f32,
 	weight_sent:    f32,
 }
@@ -82,25 +79,10 @@ lighting_look_activate :: proc(look: LightingLook) {
 	)
 }
 
-lighting_fx_run :: proc(kind: LightingFxKind, keys: []Envelope_Point) {
-	state := lighting_state(lighting_entity_ensure())
-	ensure(len(keys) > 0 && len(keys) <= len(state.fx[kind].keys))
-	ensure(keys[0].at_seconds == 0)
-	for key, key_index in keys {
-		ensure(key.at_seconds >= 0 && key.value >= 0)
-		if key_index > 0 do ensure(key.at_seconds > keys[key_index - 1].at_seconds)
-	}
-	fx := &state.fx[kind]
-	copy(fx.keys[:], keys)
-	fx.key_count = u8(len(keys))
-	fx.elapsed = 0
-	fx.weight_current = keys[0].value
-}
-
 lighting_fx_deactivate_all :: proc() {
 	state := lighting_state(lighting_entity_ensure())
 	for &fx, kind in state.fx {
-		lighting_fx_run(kind, {{0, fx.weight_current}, {2, 0}})
+		cue_run({target = .Lighting_Fx, fx = kind, keys = {{0, fx.weight_current}, {2, 0}}})
 	}
 }
 
@@ -111,11 +93,7 @@ lighting_update :: proc(dt: f32) {
 	for handle in gm.entities.lighting {
 		state := lighting_state(handle)
 		for &fx, kind in state.fx {
-			if fx.key_count == 0 do continue
-			fx.elapsed += dt
-			weight := envelope_value_at(fx.keys[:fx.key_count], fx.elapsed)
-			fx.weight_current = weight
-
+			weight := fx.weight_current
 			if weight != fx.weight_sent {
 				osc.float_send(
 					socket,
