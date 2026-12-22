@@ -1944,6 +1944,9 @@ show_draw :: proc() {
 	if imgui.SmallButton("Reset") do lighting_house()
 	imgui.SameLine(0, imgui.GetFontSize() * 1.5)
 	music_volume_slider_draw("Music volume (+/-)", 400)
+	score_fields_draw(.Game, imgui.GetFontSize() * 3)
+	imgui.SameLine(0, imgui.GetFontSize() * 3)
+	score_fields_draw(.Season, imgui.GetFontSize() * 3)
 	imgui.PopFont()
 	imgui.Dummy({0, 6})
 

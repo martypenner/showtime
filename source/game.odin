@@ -157,6 +157,7 @@ update :: proc() {
 			case .KEY_DOWN:
 				switch gm.controls_mode {
 				case .Show:
+					if display.io.WantTextInput do break
 					switch event.key.key {
 					case sdl.K_PLUS, sdl.K_EQUALS:
 						music_volume_adjust(+0.005)

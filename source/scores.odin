@@ -151,12 +151,36 @@ score_board_active :: proc() -> ^Entity {
 }
 
 // Game and Final show the same scores.
-score_mirror :: proc(board: ^Entity) {
-	if score_board_selected() > int(Score_Board.Final) do return
+score_mirror :: proc(board: Score_Board) {
+	if board > .Final do return
 	ensure(len(gm.entities.score) > int(Score_Board.Final))
+	text := entity_must_get(gm.entities.score[int(board)]).score.text
 	for mirror in Score_Board.Game ..= Score_Board.Final {
-		entity_must_get(gm.entities.score[int(mirror)]).score.text = board.score.text
+		entity_must_get(gm.entities.score[int(mirror)]).score.text = text
 	}
+}
+
+// InputText reports every keystroke, so the projection updates while typing.
+score_fields_draw :: proc(board: Score_Board, width: f32) {
+	if gm.scores == nil do return
+	entity := entity_must_get(gm.entities.score[int(board)])
+	imgui.PushIDInt(i32(board))
+	imgui.AlignTextToFramePadding()
+	imgui.TextUnformatted(fmt.ctprintf("%v", board))
+	for team in Score_Team {
+		imgui.SameLine()
+		imgui.TextUnformatted(fmt.ctprintf("%v", team))
+		imgui.SameLine()
+		imgui.SetNextItemWidth(width)
+		if imgui.InputText(
+			fmt.ctprintf("##%v", team),
+			cstring(&entity.score.text[team][0]),
+			SCORE_TEXT_MAX,
+		) {
+			score_mirror(board)
+		}
+	}
+	imgui.PopID()
 }
 
 score_value_get :: proc(state: ^ScoreState, team: Score_Team) -> cstring {
@@ -172,7 +196,7 @@ score_reset :: proc() {
 	board := score_board_active()
 	board.score.text = {}
 	for team in Score_Team do copy(board.score.text[team][:], "0")
-	score_mirror(board)
+	score_mirror(Score_Board(score_board_selected()))
 }
 
 score_controls_draw :: proc() {
@@ -205,7 +229,7 @@ score_controls_draw :: proc() {
 	for team in Score_Team {
 		label := fmt.ctprintf("%v score", team)
 		if imgui.InputText(label, cstring(&board.score.text[team][0]), SCORE_TEXT_MAX) {
-			score_mirror(board)
+			score_mirror(Score_Board(score_board_selected()))
 		}
 	}
 
