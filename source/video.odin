@@ -68,10 +68,6 @@ video_update :: proc() {
 		if playback.state == .Stopped {
 			playback.state = .Failed
 		}
-		if playback.frames > 0 && playback.texture != nil && entity.video.previous.texture != nil {
-			sdl.DestroyTexture(entity.video.previous.texture)
-			entity.video.previous = {}
-		}
 	}
 
 	video_fade_tick(entity)
@@ -95,17 +91,6 @@ video_page_show :: proc(page_id: string) -> bool {
 	if !ok do return false
 	entity.video.selected = page.page_id
 	entity.fade = {}
-
-	if playback := entity.video.active;
-	   playback != nil && playback.frames > 0 && playback.texture != nil {
-		if entity.video.previous.texture != nil do sdl.DestroyTexture(entity.video.previous.texture)
-		entity.video.previous = {
-			texture = playback.texture,
-			width   = playback.width,
-			height  = playback.height,
-		}
-		playback.texture = nil
-	}
 	video_playback_stop(entity)
 
 	playback := video_playback_make(page^, fmt.tprintf("%s/%s.mp4", VIDEO_DIR, page.page_id))
@@ -125,10 +110,8 @@ video_page_clear :: proc() {
 	entity := video_entity_get()
 	if entity == nil do return
 	video_playback_stop(entity)
-	if entity.video.previous.texture != nil {
-		sdl.DestroyTexture(entity.video.previous.texture)
-		entity.video.previous = {}
-	}
+	if entity.video.frame.texture != nil do sdl.DestroyTexture(entity.video.frame.texture)
+	entity.video.frame = {}
 	entity.fade = {}
 }
 
@@ -136,7 +119,7 @@ video_fade_start :: proc(duration_s: f32) {
 	entity := video_entity_get()
 	ensure(entity != nil)
 	if duration_s <= 0 do return
-	if entity.video.active == nil && entity.video.previous.texture == nil do return
+	if entity.video.active == nil && entity.video.frame.texture == nil do return
 	entity_fade_start(entity, duration_s)
 }
 
@@ -313,15 +296,7 @@ video_controls_draw :: proc(height: f32) {
 video_projection_render :: proc(renderer: ^sdl.Renderer) {
 	entity := video_entity_get()
 	if entity == nil do return
-	frame := entity.video.previous
-	if playback := entity.video.active;
-	   playback != nil && playback.frames > 0 && playback.texture != nil {
-		frame = {
-			texture = playback.texture,
-			width   = playback.width,
-			height  = playback.height,
-		}
-	}
+	frame := entity.video.frame
 	if frame.texture == nil do return
 
 	width, height: c.int
@@ -695,10 +670,30 @@ video_playback_update_reaping :: proc(playback: ^VideoPlayback) {
 
 @(private = "file")
 video_playback_publish :: proc(playback: ^VideoPlayback) -> bool {
-	if playback.texture != nil {
+	entity := video_entity_get()
+	ensure(entity != nil && entity.video.active == playback)
+	deck := &entity.video.frame
+	// No renderer in headless tests: keep the CPU frame only.
+	// Slides share one texture so a switch never frees the image on screen.
+	if renderer := gm.displays[.Projection].renderer; renderer != nil {
+		if deck.texture == nil {
+			deck.texture = sdl.CreateTexture(
+				renderer,
+				sdl.PixelFormat.BGRA32,
+				.STREAMING,
+				c.int(playback.width),
+				c.int(playback.height),
+			)
+			if deck.texture == nil {
+				log.errorf("Video: cannot create texture: %v", sdl.GetError())
+				return false
+			}
+			deck.width = playback.width
+			deck.height = playback.height
+		}
 		pixels: rawptr
 		pitch: c.int
-		if !sdl.LockTexture(playback.texture, nil, &pixels, &pitch) {
+		if !sdl.LockTexture(deck.texture, nil, &pixels, &pitch) {
 			log.errorf("Video: cannot upload frame for %s: %v", playback.page_id, sdl.GetError())
 			return false
 		}
@@ -711,8 +706,10 @@ video_playback_publish :: proc(playback: ^VideoPlayback) -> bool {
 			src = mem.ptr_offset(src, row_bytes)
 			dst = mem.ptr_offset(dst, int(pitch))
 		}
-		sdl.UnlockTexture(playback.texture)
+		sdl.UnlockTexture(deck.texture)
 	}
+	// The score stays up until the new slide has a frame to replace it.
+	if playback.frames == 0 do score_projection_hide()
 	playback.frames += 1
 	now := time.now()
 	if (playback.next_frame == time.Time{}) ||
@@ -765,23 +762,6 @@ video_playback_probe_parse :: proc(playback: ^VideoPlayback) -> bool {
 	playback.decoder.frame_pending = make([]byte, playback.frame_bytes, allocator = heap)
 	delete(playback.output_buf)
 	playback.output_buf = nil
-
-	// No renderer in headless tests: keep the CPU frame and let the next
-	// update upload it once a display exists.
-	if gm != nil && gm.displays[.Projection].renderer != nil {
-		texture := sdl.CreateTexture(
-			gm.displays[.Projection].renderer,
-			sdl.PixelFormat.BGRA32,
-			.STREAMING,
-			c.int(playback.width),
-			c.int(playback.height),
-		)
-		if texture == nil {
-			log.errorf("Video: cannot create texture: %v", sdl.GetError())
-			return false
-		}
-		playback.texture = texture
-	}
 	return true
 }
 
@@ -828,11 +808,6 @@ video_playback_stop :: proc(entity: ^Entity) {
 	case .Stopping:
 	case .Stopped, .Holding, .Failed:
 		playback.state = .Stopped
-	}
-
-	if playback.texture != nil {
-		sdl.DestroyTexture(playback.texture)
-		playback.texture = nil
 	}
 
 	if playback.state == .Stopped {
@@ -945,7 +920,6 @@ VideoPlayback :: struct {
 	// The render thread owns this buffer; the decoder swaps complete frames in.
 	frame:       []byte,
 	decoder:     ^VideoDecoder,
-	texture:     ^sdl.Texture,
 	frames:      u64,
 
 	// Child's stdout. Closed in video_playback_destroy.

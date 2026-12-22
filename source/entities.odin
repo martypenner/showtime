@@ -86,7 +86,7 @@ Entity_Video :: struct {
 	selected: string,
 	active:   ^VideoPlayback,
 	retired:  [dynamic]^VideoPlayback,
-	previous: VideoProjectionFrame,
+	frame:    VideoProjectionFrame,
 }
 
 Entity_Music :: struct {

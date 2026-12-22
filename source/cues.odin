@@ -205,11 +205,7 @@ cue_value_apply :: proc(cue: Cue, value: Cue_Value) {
 		lighting_fx_deactivate_all()
 	case string:
 		// A page the deck no longer has leaves the slide and the score alone.
-		if video_entity_get() == nil do return
-		if _, ok := video_page_find(v); ok {
-			score_projection_hide()
-			video_page_show(v)
-		}
+		if video_entity_get() != nil do video_page_show(v)
 	case Video_Fade_Out:
 		if video_entity_get() != nil do video_fade_start(v.fade_s)
 	case Score_Board:
