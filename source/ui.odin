@@ -308,7 +308,7 @@ show_post_show :: proc() {
 					0,
 					Music_Play {
 						playlist = .Kids_on_Bikes_80s_Explore,
-						volume = 0.7,
+						volume = 0.5,
 						fade_in_s = gm.sound_settings.fade_in_time,
 						fade_out_s = gm.sound_settings.fade_out_time,
 					},
@@ -329,7 +329,7 @@ show_to_house :: proc() {
 						0,
 						Music_Play {
 							playlist = .Kids_on_Bikes_80s_Explore,
-							volume = 0.05,
+							volume = 0.07,
 							fade_in_s = gm.sound_settings.fade_in_time,
 							fade_out_s = gm.sound_settings.fade_out_time,
 						},
@@ -356,7 +356,7 @@ show_scene_ramp :: proc() {
 			if &playback == primary {
 				cue_run(
 					{target = .Music_Volume, keys = {{0, primary_volume}, {0.5, 1}}},
-					{target = .Music, keys = {{3.5, Music_Fade_Out{fade_s = 1}}}},
+					{target = .Music, keys = {{4, Music_Fade_Out{fade_s = 1}}}},
 				)
 			} else {
 				music_playback_stop(&playback)
@@ -1475,6 +1475,7 @@ Show_Cue :: enum u8 {
 	Captains_Corner,
 	Season_Score_Recap,
 	Warm_Up,
+	Start_Game,
 	Sponsor,
 	Red_Team_1,
 	Red_Team_2,
@@ -1490,10 +1491,11 @@ Show_Cue :: enum u8 {
 	Vote,
 	Head_to_Head_1,
 	Head_to_Head_1_Title_Card,
-	Head_to_Head_2,
 	Penalty,
-	Challenge,
+	Major_DP,
+	Challenge_1,
 	Challenge_Title_Card_1,
+	Challenge_2,
 	Challenge_Title_Card_2,
 	Score_Update,
 	Final_Score,
@@ -1508,6 +1510,7 @@ Show_Cue :: enum u8 {
 	Post_Show,
 	End_Show,
 	Drop_Needle,
+	End_Game,
 	Start_Scene,
 }
 
@@ -1524,6 +1527,8 @@ show_run := [?]Show_Step {
 	{"Opening", "Captain's corner", .Captains_Corner},
 	{"Opening", "Season score recap", .Season_Score_Recap},
 	{"Opening", "Warm up", .Warm_Up},
+	{"Opening", "Start", .Start_Game},
+	{"Opening", "End game", .End_Game},
 	{"Opening", "Sponsor", .Sponsor},
 	{"Red game 1", "Slide", .Red_Team_1},
 	{"Red game 1", "Start scene", .Start_Scene},
@@ -1535,6 +1540,8 @@ show_run := [?]Show_Step {
 	{"Head to head", "Sting", .Head_to_Head_1},
 	{"Head to head", "Sponsor", .Sponsor},
 	{"Head to head", "Title card", .Head_to_Head_1_Title_Card},
+	{"Head to head", "Start", .Start_Game},
+	{"Head to head", "End game", .End_Game},
 	{"Head to head", "Vote", .Vote},
 	{"Red game 2", "Slide", .Red_Team_2},
 	{"Red game 2", "Start scene", .Start_Scene},
@@ -1549,14 +1556,14 @@ show_run := [?]Show_Step {
 	{"Blue game 3", "Slide", .Blue_Team_3},
 	{"Blue game 3", "Start scene", .Start_Scene},
 	{"Blue game 3", "Drop needle", .Drop_Needle},
-	{"Challenge 1", "Sting", .Challenge},
+	{"Challenge 1", "Sting", .Challenge_1},
 	{"Challenge 1", "Title card", .Challenge_Title_Card_1},
 	{"Challenge 1", "Start", .Start_Scene},
 	{"Challenge 1", "Drop needle", .Drop_Needle},
 	{"Challenge 1", "Score update", .Score_Update},
 	{"Post-challenge", "Envelopes", .Envelopes_of_Nonsense_1},
-	{"Intermission", "Slide", .Intermission},
-	{"Return to show", "Envelopes", .Envelopes_of_Nonsense_2},
+	{"Intermission", "Start", .Intermission},
+	{"Return to show", "Start", .Envelopes_of_Nonsense_2},
 	{"Blue game 4", "Slide", .Blue_Team_4},
 	{"Blue game 4", "Start scene", .Start_Scene},
 	{"Blue game 4", "Drop needle", .Drop_Needle},
@@ -1566,20 +1573,21 @@ show_run := [?]Show_Step {
 	{"Captain's showdown", "Slide", .Showdown},
 	{"Captain's showdown", "Sponsor", .Sponsor},
 	{"Captain's showdown", "Vote", .Vote},
+	{"Major DP", "Whistle", .Major_DP},
 	{"Blue game 5", "Slide", .Blue_Team_5},
 	{"Blue game 5", "Start scene", .Start_Scene},
 	{"Blue game 5", "Drop needle", .Drop_Needle},
 	{"Red game 5", "Slide", .Red_Team_5},
 	{"Red game 5", "Start scene", .Start_Scene},
 	{"Red game 5", "Drop needle", .Drop_Needle},
-	{"Challenge 2", "Sting", .Challenge},
+	{"Challenge 2", "Sting", .Challenge_2},
 	{"Challenge 2", "Title card", .Challenge_Title_Card_2},
 	{"Challenge 2", "Score update", .Score_Update},
 	{"Final Showdown", "Sting", .Final_Showdown},
 	{"Final Showdown", "Start", .Start_Scene},
 	{"Final Showdown", "Drop needle", .Drop_Needle},
 	{"Final Showdown", "Final score", .Final_Score},
-	{"Winner", "Slide", .Team_Wins},
+	{"Winner", "Start", .Team_Wins},
 	{"Winner", "Season score", .Season_Score_Recap},
 	{"Winner", "Improv returns", .Improv_Returns},
 	{"Winner", "Thank you", .Thank_You},
@@ -1656,30 +1664,32 @@ show_step_fire :: proc(index: int) {
 	state.fired_at_ms = gm.frame.last_time
 	state.scroll_pending = true
 
-	#partial switch show_run[index].cue {
+	switch show_run[index].cue {
 	case .Start_Scene:
 		show_scene_ramp()
 	case .Drop_Needle:
 		lighting_fx_deactivate_all()
 		show_drop_needle()
-		cue_run({target = .Music_Volume, keys = {{0, 1}, {6, 1}}})
 		cue_run(
 			{
 				target = .Music,
 				keys = {
 					{
-						63,
+						6,
 						Music_Play {
 							playlist = .Kids_on_Bikes_80s_Explore,
-							volume = gm.sound_settings.music_volume,
+							volume = 0.07,
 							fade_in_s = gm.sound_settings.fade_in_time,
 							fade_out_s = gm.sound_settings.fade_out_time,
 						},
 					},
 				},
 			},
-			{target = .Lighting, keys = {{0, LightingLook.Scene}, {63, LightingLook.House}}},
+			{target = .Lighting, keys = {{6, LightingLook.House}}},
 		)
+	case .End_Game:
+		lighting_fx_deactivate_all()
+		show_to_house()
 	case .Pre_Show_Music:
 		show_arena_pre_show()
 	case .Host_Intro:
@@ -1708,16 +1718,154 @@ show_step_fire :: proc(index: int) {
 			{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
 			{target = .Video, keys = {{0, string("14-flipoff")}}},
 		)
+	case .Score_Update:
+		cue_run({target = .Score, keys = {{0, Score_Board.Game}}})
+	case .Final_Score:
+		cue_run({target = .Score, keys = {{0, Score_Board.Final}}})
 	case .Season_Score_Recap:
 		cue_run({target = .Score, keys = {{0, Score_Board.Season}}})
 	case .Warm_Up:
 		cue_run({target = .Video, keys = {{0, string("16-the-opener")}}})
+	case .Start_Game:
+		cue_run({target = .Music, keys = {{0, Music_Fade_Out{2}}}})
 	case .Sponsor:
 		cue_run({target = .Video, keys = {{0, string("17-sponsor")}}})
 	case .Red_Team_1:
 		cue_run({target = .Video, keys = {{0, string("18-red-game-1")}}})
+	case .Red_Team_2:
+		cue_run({target = .Video, keys = {{0, string("25-red-game-2")}}})
+	case .Red_Team_3:
+		cue_run({target = .Video, keys = {{0, string("28-red-game-3")}}})
+	case .Red_Team_4:
+		cue_run({target = .Video, keys = {{0, string("37-red-game-4")}}})
+	case .Red_Team_5:
+		cue_run({target = .Video, keys = {{0, string("42-red-game-5")}}})
+	case .Blue_Team_1:
+		cue_run({target = .Video, keys = {{0, string("19-blue-game-1")}}})
+	case .Blue_Team_2:
+		cue_run({target = .Video, keys = {{0, string("26-blue-game-2")}}})
+	case .Blue_Team_3:
+		cue_run({target = .Video, keys = {{0, string("29-blue-game-3")}}})
+	case .Blue_Team_4:
+		cue_run({target = .Video, keys = {{0, string("36-blue-game-4")}}})
+	case .Blue_Team_5:
+		cue_run({target = .Video, keys = {{0, string("41-blue-game-5")}}})
+	case .Vote_Bonus:
+		cue_run({target = .Video, keys = {{0, string("20-vote")}}})
+	case .Vote:
+		cue_run({target = .Video, keys = {{0, string("24-vote")}}})
+	case .Head_to_Head_1:
+		cue_run({target = .Video, keys = {{0, string("22-head-2-head")}}})
+	case .Head_to_Head_1_Title_Card:
+		cue_run({target = .Video, keys = {{0, string("23-thomas-v-joel")}}})
+	case .Challenge_1:
+		cue_run(
+			{target = .Video, keys = {{0, "30-challenge"}}},
+			{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.Challenge}}},
+			{target = .Sound, keys = {{0.75, {name = .Double_Orchestral_Hits_C, volume = 0.4}}}},
+		)
+	case .Challenge_Title_Card_1:
+		cue_run({target = .Video, keys = {{0, string("31-out-of-mouth")}}})
+	case .Challenge_2:
+		cue_run(
+			{target = .Video, keys = {{0, string("44-second-challenge")}}},
+			{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.Challenge}}},
+			{target = .Sound, keys = {{0.75, {name = .Double_Orchestral_Hits_C, volume = 0.4}}}},
+		)
+	case .Challenge_Title_Card_2:
+		cue_run({target = .Video, keys = {{0, string("45-commissioner-pleasure")}}})
+	case .Envelopes_of_Nonsense_1:
+		cue_run({target = .Video, keys = {{0, string("33-envelopes")}}})
+	case .Envelopes_of_Nonsense_2:
+		cue_run(
+			{target = .Video, keys = {{0, string("35-envelopes")}}},
+			{
+				target = .Music,
+				keys = {
+					{
+						0,
+						Music_Play {
+							playlist = .Kids_on_Bikes_80s_Explore,
+							volume = 0.07,
+							fade_in_s = gm.sound_settings.fade_in_time,
+							fade_out_s = gm.sound_settings.fade_out_time,
+						},
+					},
+				},
+			},
+			{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+		)
+	case .Intermission:
+		cue_run(
+			{target = .Video, keys = {{0, string("34-intermission")}}},
+			{
+				target = .Music,
+				keys = {
+					{
+						0,
+						Music_Play {
+							playlist = .Misc_Intermission,
+							volume = 0.25,
+							fade_in_s = gm.sound_settings.fade_in_time,
+							fade_out_s = gm.sound_settings.fade_out_time,
+						},
+					},
+				},
+			},
+			{target = .Lighting, keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.House}}},
+		)
+	case .Penalty:
+		cue_run(
+			{target = .Video, keys = {{0, "27-penalty"}}},
+			{
+				target = .Sound,
+				keys = {
+					{0, {name = ._495367_Kirkpatricklive_Coach_Whistle_35_Long, volume = 0.5}},
+				},
+			},
+		)
+	case .Major_DP:
+		cue_run(
+			{target = .Video, keys = {{0, "43-major-dp"}}},
+			{
+				target = .Sound,
+				keys = {
+					{0, {name = ._495367_Kirkpatricklive_Coach_Whistle_35_Long, volume = 0.5}},
+				},
+			},
+		)
+	case .Showdown:
+		cue_run({target = .Video, keys = {{0, "38-captains-showdown"}}})
+	case .Final_Showdown:
+		cue_run(
+			{target = .Video, keys = {{0, "46-showdown"}}},
+			{target = .Sound, keys = {{0, {name = ._810166_Long_Brass_Stab, volume = 1}}}},
+			{
+				target = .Lighting,
+				keys = {{0, Lighting_Fx_Reset{}}, {0, LightingLook.FinalShowdown}},
+			},
+		)
+	case .Team_Wins:
+		cue := Cue {
+			target = .Video,
+		}
+		board := entity_must_get(gm.entities.score[int(Score_Board.Final)])
+		red := string(cstring(&board.score.text[.Red][0]))
+		blue := string(cstring(&board.score.text[.Blue][0]))
+		if blue > red {
+			cue.keys = {{0, "47-blue-wins"}}
+		} else {
+			cue.keys = {{0, "48-red-wins"}}
+		}
+		cue_run(cue, {target = .Music_Volume, keys = {{0, 0.07}, {2, 0.2}, {10, 0.2}, {12, 0.07}}})
+	case .Improv_Returns:
+		cue_run({target = .Video, keys = {{0, "51-improv-returns"}}})
+	case .Thank_You:
+		cue_run({target = .Video, keys = {{0, "53-thank-you"}, {10, "51-improv-returns"}}})
 	case .Post_Show:
 		show_post_show()
+	case .End_Show:
+		cue_run({target = .Music, keys = {{0, Music_Fade_Out{5}}}})
 	}
 }
 
